@@ -1,0 +1,25 @@
+groups:
+  - name: legalcoop-platform
+    rules:
+      - alert: High5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx 比例过高"
+          description: "过去 5 分钟 5xx 比例超过 5%"
+      - alert: DatabaseDown
+        expr: up{job="postgres"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL 不可用"
+      - alert: BackupJobFailed
+        expr: increase(job_failed_total{job="backup-db"}[24h]) > 0
+        for: 10m
+        labels:
+          severity: high
+        annotations:
+          summary: "数据库备份任务失败"

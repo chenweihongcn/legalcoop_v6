@@ -1,0 +1,2 @@
+export interface SystemTool { id: string; name: string; icon: string; route: string; requiresCase: boolean; permissions: string[]; order: number; enabled: boolean; }
+export const TOOL_MANIFEST: SystemTool[] = [{ id: 'interest-calc', name: '利息计算器', icon: 'Calculator', route: '/app/tools/interest-calc', requiresCase: false, permissions: ['tool.interest.use'], order: 10, enabled: true }];

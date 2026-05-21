@@ -1,0 +1,78 @@
+{
+  "projectName": "LegalCoop",
+  "displayName": "律谷",
+  "version": "v2.2.0",
+  "author": "OpenAI ChatGPT（根据用户确认后的架构与业务口径生成）",
+  "generatedAt": "2026-03-10",
+  "packageName": "LegalCoop_Technical_Document_Pack_v2.2_20260310",
+  "artifactType": "technical-document-pack",
+  "techStack": {
+    "frontend": [
+      "Vue 3",
+      "TypeScript",
+      "Vite",
+      "Vue Router",
+      "Pinia"
+    ],
+    "backend": [
+      "Java 21",
+      "Spring Boot 3.x",
+      "PostgreSQL 17",
+      "Redis",
+      "MyBatis-Plus"
+    ],
+    "infrastructure": [
+      "Docker Compose",
+      "Kubernetes",
+      "MinIO/S3",
+      "Prometheus/Grafana"
+    ]
+  },
+  "frozenArchitecture": {
+    "shape": "模块化单体",
+    "tenantDomainSeparated": true,
+    "platformDomainSeparated": true,
+    "graphScope": "case-local-subgraph",
+    "investigationTrack": "always-open"
+  },
+  "enhancements": [
+    "database-design-specification",
+    "permission-matrix",
+    "api-freeze-sheet",
+    "page-field-catalog",
+    "module-gap-and-priority-map",
+    "team-collaboration-and-logs",
+    "court-liaison-records",
+    "archival-and-retrospective",
+    "platform-support-and-feedback-center",
+    "platform-billing-and-finance-center",
+    "platform-template-and-court-rules-center",
+    "platform-enterprise-data-center",
+    "platform-entrustment-service-center",
+    "team-vs-platform-layout-and-module-map",
+    "coverage-status-and-pending-modules",
+    "evidence-center",
+    "sanction-measures",
+    "remedies-and-rights-relief",
+    "special-procedures",
+    "team-management",
+    "client-management",
+    "deadline-control",
+    "risk-warning",
+    "document-library",
+    "asset-control-center",
+    "platform-console",
+    "fund-center-and-finance",p.cn:/opt/legalcoop/leg
+    "test-case-library",
+    "seed-data-design",
+    "engineering-task-breakdown",
+    "alerting-and-observability",
+    "backup-and-recovery-plan",
+    "release-gray-rollback-strategy"
+  ],
+  "assumptions": [
+    "正式代码仓库未随本包提供",
+    "本包中的镜像名称与域名均为占位符",
+    "阶段字典与清单模板未来可由配置中心驱动"
+  ]
+}

@@ -1,0 +1,582 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { caseApi } from '../api/cases'
+import { extractApiError } from '../composables/useApiError'
+import { useToast } from '../composables/useToast'
+import StageGuidancePanel from '../components/case/StageGuidancePanel.vue'
+import { INTENT_TO_ROLE, type ChainIntent } from '../types/chain'
+import { getStageLabel } from '../config/caseTypeLabels'
+import type { RolePerspective } from '../types/cases'
+type ModuleCard = {
+  key: string
+  label: string
+  tab: string
+  icon: string
+  count: number | string
+  priority: number
+  roles: RolePerspective[]
+}
+type ModuleCardView = ModuleCard & {
+  statusLabel: string
+  statusClass: 'ok' | 'todo' | 'hot'
+  statusReason: string
+}
+type ModuleColumnKey = 'left' | 'center' | 'right'
+
+const props = defineProps<{ caseId: string }>()
+const emit = defineEmits<{
+  (e: 'navigate', tab: string): void
+  (e: 'refresh-detail'): void
+}>()
+
+const route = useRoute()
+const router = useRouter()
+const { showToast } = useToast()
+
+const loading = ref(false)
+const error = ref('')
+const stageAdvancing = ref(false)
+const data = ref<any | null>(null)
+const approvals = ref<Array<{
+  approvalId: string
+  title: string
+  actionLabel: string
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  updatedAt: string
+}>>([])
+
+const kpi = computed(() => data.value?.kpi || {})
+const currentStageLabel = computed(() => {
+  const rawLabel = String(data.value?.currentStage?.label || '').trim()
+  const rawCode = String(data.value?.currentStage?.code || '').trim()
+  if (rawLabel) {
+    const upper = rawLabel.toUpperCase()
+    // Some backends return stage code in label field; localize it for display.
+    if (/^[A-Z0-9_]+$/.test(upper)) return getStageLabel(upper)
+    return rawLabel
+  }
+  if (rawCode) return getStageLabel(rawCode.toUpperCase())
+  return '-'
+})
+const pendingApprovals = computed(() => approvals.value.filter(a => a.status === 'PENDING'))
+
+function approvalStatusLabel(status: 'PENDING' | 'APPROVED' | 'REJECTED'): string {
+  if (status === 'PENDING') return '待审批'
+  if (status === 'APPROVED') return '已通过'
+  return '已驳回'
+}
+
+const ROLE_META: Record<RolePerspective, { label: string; desc: string; icon: string }> = {
+  MANAGER: { label: '战略指挥盘', desc: '全局态势 · 团队调度 · 重大决策', icon: '🎯' },
+  EXECUTOR: { label: '战术推进盘', desc: '任务执行 · 资产追踪 · 进度推进', icon: '⚡' },
+  ASSISTANT: { label: '执行支撑盘', desc: '文档准备 · 费用跟踪 · 材料整理', icon: '📋' },
+  LITIGATOR: { label: '程序攻防盘', desc: '庭审安排 · 程序节点 · 证据组织', icon: '⚖️' },
+}
+
+const selectedRole = ref<RolePerspective>('MANAGER')
+const moduleSort = ref<'priority' | 'value' | 'alpha'>('priority')
+const moduleScope = ref<'CURRENT' | 'ALL'>('CURRENT')
+const moduleLayoutMode = ref<'columns' | 'flow'>('columns')
+
+const roleOptions = computed(() => Object.entries(ROLE_META).map(([key, meta]) => ({ key: key as RolePerspective, ...meta })))
+const selectedRoleMeta = computed(() => ROLE_META[selectedRole.value])
+const suggestedRole = computed<RolePerspective | null>(() => {
+  const intent = Array.isArray(route.query.intent) ? route.query.intent[0] : route.query.intent
+  if (!intent || !(intent in INTENT_TO_ROLE)) return null
+  return INTENT_TO_ROLE[intent as ChainIntent] as RolePerspective
+})
+const suggestedRoleMeta = computed(() => (suggestedRole.value ? ROLE_META[suggestedRole.value] : null))
+
+const statusConfig = computed(() => {
+  const defaults = { tasksHotOverdue: 1, minClues: 1, minEvidence: 1 }
+  const cfg = data.value?.moduleStatusConfig || {}
+  return {
+    tasksHotOverdue: Number(cfg.tasksHotOverdue ?? defaults.tasksHotOverdue),
+    minClues: Number(cfg.minClues ?? defaults.minClues),
+    minEvidence: Number(cfg.minEvidence ?? defaults.minEvidence),
+  }
+})
+
+const visibleModuleCodes = computed<string[]>(() => {
+  const raw = Array.isArray(data.value?.visibleModules) ? data.value.visibleModules : []
+  return raw
+    .map((m: any) => (typeof m === 'string' ? m : String(m?.code || '')))
+    .filter((code: string) => !!code)
+})
+
+const moduleLayoutOrder = computed<Record<string, number>>(() => {
+  const layout = data.value?.moduleLayout || {}
+  const seq = [
+    ...(Array.isArray(layout.left) ? layout.left : []),
+    ...(Array.isArray(layout.center) ? layout.center : []),
+    ...(Array.isArray(layout.right) ? layout.right : []),
+  ]
+  return seq.reduce((acc: Record<string, number>, code: any, idx: number) => {
+    const key = String(code || '')
+    if (key && acc[key] == null) acc[key] = idx + 1
+    return acc
+  }, {})
+})
+
+const COLUMN_META_BY_ROLE: Record<RolePerspective, Record<ModuleColumnKey, string>> = {
+  MANAGER: { left: '侦察区', center: '攻坚区', right: '收束区' },
+  EXECUTOR: { left: '执行入口', center: '推进主线', right: '风险收口' },
+  ASSISTANT: { left: '资料准备', center: '流程协同', right: '归集归档' },
+  LITIGATOR: { left: '程序准备', center: '证据攻防', right: '结果沉淀' },
+}
+const columnTitles = computed<Record<ModuleColumnKey, string>>(() => COLUMN_META_BY_ROLE[selectedRole.value])
+
+const moduleCards = computed<ModuleCard[]>(() => [
+  { key: 'clues', label: '线索调查', tab: 'clues', icon: '🧭', count: Number(kpi.value.assetClueCount || 0), priority: 1, roles: ['EXECUTOR', 'MANAGER'] },
+  { key: 'evidence', label: '证据材料', tab: 'evidence', icon: '🧾', count: Number(kpi.value.evidenceCount || 0), priority: 2, roles: ['LITIGATOR', 'ASSISTANT', 'MANAGER'] },
+  { key: 'tasks', label: '任务预警', tab: 'tasks', icon: '🚨', count: Number(kpi.value.openTasks || 0), priority: 3, roles: ['EXECUTOR', 'MANAGER'] },
+  { key: 'files', label: '法律文书', tab: 'files', icon: '✍️', count: '-', priority: 4, roles: ['LITIGATOR', 'ASSISTANT', 'MANAGER'] },
+  { key: 'funds', label: '案款费用', tab: 'funds', icon: '💰', count: '-', priority: 5, roles: ['ASSISTANT', 'MANAGER'] },
+  { key: 'audit', label: '审计台账', tab: 'audit', icon: '🧷', count: '-', priority: 6, roles: ['MANAGER'] },
+])
+
+function getModuleStatus(card: ModuleCard): { statusLabel: string; statusClass: 'ok' | 'todo' | 'hot'; statusReason: string } {
+  const overdue = Number(kpi.value.overdueTasks || 0)
+  if (card.key === 'tasks' && overdue >= statusConfig.value.tasksHotOverdue) {
+    return { statusLabel: '高优先', statusClass: 'hot', statusReason: `逾期任务 ${overdue} 项，达到阈值 ${statusConfig.value.tasksHotOverdue}` }
+  }
+  if (card.key === 'clues' && Number(card.count || 0) < statusConfig.value.minClues) {
+    return { statusLabel: '待补齐', statusClass: 'todo', statusReason: `线索数量不足，阈值 ${statusConfig.value.minClues}` }
+  }
+  if (card.key === 'evidence' && Number(card.count || 0) < statusConfig.value.minEvidence) {
+    return { statusLabel: '待补齐', statusClass: 'todo', statusReason: `证据数量不足，阈值 ${statusConfig.value.minEvidence}` }
+  }
+  return { statusLabel: '正常', statusClass: 'ok', statusReason: '模块数据处于可推进状态' }
+}
+
+const quickModules = computed<ModuleCardView[]>(() => {
+  let cards = moduleCards.value
+  if (visibleModuleCodes.value.length > 0) {
+    cards = cards.filter(card => visibleModuleCodes.value.includes(card.key))
+  }
+  if (moduleScope.value === 'CURRENT') {
+    cards = cards.filter(card => card.roles.includes(selectedRole.value))
+  }
+
+  const enriched = cards.map((card) => {
+    const state = getModuleStatus(card)
+    return {
+      ...card,
+      statusLabel: state.statusLabel,
+      statusClass: state.statusClass,
+      statusReason: state.statusReason,
+    }
+  })
+
+  if (moduleSort.value === 'alpha') {
+    return [...enriched].sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'))
+  }
+  if (moduleSort.value === 'value') {
+    return [...enriched].sort((a, b) => {
+      const aVal = typeof a.count === 'number' ? a.count : -1
+      const bVal = typeof b.count === 'number' ? b.count : -1
+      return bVal - aVal
+    })
+  }
+  return [...enriched].sort((a, b) => (moduleLayoutOrder.value[a.key] ?? a.priority) - (moduleLayoutOrder.value[b.key] ?? b.priority))
+})
+
+const modulesByColumns = computed<Record<ModuleColumnKey, ModuleCardView[]>>(() => {
+  const columns: Record<ModuleColumnKey, ModuleCardView[]> = { left: [], center: [], right: [] }
+  const cards = quickModules.value
+  const pushed = new Set<string>()
+  const colKeys: ModuleColumnKey[] = ['left', 'center', 'right']
+
+  if (moduleSort.value === 'priority') {
+    const layout = data.value?.moduleLayout || {}
+    for (const col of colKeys) {
+      const order = Array.isArray(layout[col]) ? layout[col] : []
+      for (const code of order) {
+        const card = cards.find(c => c.key === String(code))
+        if (card && !pushed.has(card.key)) {
+          columns[col].push(card)
+          pushed.add(card.key)
+        }
+      }
+    }
+  }
+
+  const remain = cards.filter(c => !pushed.has(c.key))
+  for (const card of remain) {
+    const first = colKeys.map(k => ({ key: k, len: columns[k].length })).sort((a, b) => a.len - b.len)[0]
+    columns[first?.key || 'left'].push(card)
+  }
+  return columns
+})
+
+function goTab(tab: string) {
+  emit('navigate', tab)
+}
+
+function switchRole(role: RolePerspective) {
+  selectedRole.value = role
+  moduleScope.value = 'CURRENT'
+  moduleLayoutMode.value = 'columns'
+  if (role === 'EXECUTOR') moduleSort.value = 'value'
+  else if (role === 'ASSISTANT') moduleSort.value = 'alpha'
+  else moduleSort.value = 'priority'
+}
+
+function applySuggestedRole() {
+  if (suggestedRole.value) {
+    switchRole(suggestedRole.value)
+  }
+}
+
+function goToInterestCalc() {
+  router.push({
+    name: 'CaseInterestCalc',
+    params: { caseId: props.caseId },
+    query: { source: 'workbench', mode: 'QUICK' },
+  })
+}
+
+const GATE_NAV_MAP: Record<string, { tab?: string; route?: string }> = {
+  TASK_COMPLETED: { tab: 'tasks' },
+  MATERIAL_UPLOADED: { tab: 'evidence' },
+  DOCUMENT_FINALIZED: { tab: 'files' },
+  SUBJECT_VERIFIED: { tab: 'overview' },
+  CLUE_MIN_COUNT: { tab: 'clues' },
+  PROPERTY_RECORDED: { route: 'assets' },
+  APPROVAL_PASSED: { route: 'review-detail' },
+}
+
+function handleGateNavigate(target: { type: string; code: string }) {
+  const nav = GATE_NAV_MAP[target.type]
+  if (nav?.tab) {
+    emit('navigate', nav.tab)
+    return
+  }
+  if (nav?.route === 'review-detail') {
+    router.push({ name: 'review-detail', params: { caseId: props.caseId } })
+    return
+  }
+  if (nav?.route) {
+    router.push({ name: nav.route })
+    return
+  }
+  showToast(`请完成：${target.code || target.type}`, 'info')
+}
+
+async function handleStageAdvance(stage: string) {
+  if (!stage || stageAdvancing.value) return
+  stageAdvancing.value = true
+  try {
+    const updated = await caseApi.updateCase(props.caseId, { stageCode: stage })
+    showToast(`已推进到阶段：${stage}`, 'success')
+    if (updated?.matterRecalc?.currentMainItemCodeInvalid) {
+      showToast('阶段切换后原主事项已不适用，系统已清空该事项，请重新选择。', 'info')
+    } else if (updated?.matterRecalc?.subItemsTrimmed) {
+      showToast('阶段切换后子事项已自动收敛，请确认事项组合。', 'info')
+    }
+    emit('refresh-detail')
+    await fetchData()
+  } catch (e: unknown) {
+    showToast(extractApiError(e).message || '阶段推进失败', 'error')
+  } finally {
+    stageAdvancing.value = false
+  }
+}
+
+async function fetchData() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [center, approvalList] = await Promise.all([
+      caseApi.getBattleCenter(props.caseId),
+      caseApi.getCaseApprovals(props.caseId).catch(() => []),
+    ])
+    data.value = center
+    approvals.value = approvalList
+  } catch (e: unknown) {
+    error.value = extractApiError(e).message
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => props.caseId, fetchData)
+watch(() => route.query.intent, applySuggestedRole)
+onMounted(() => {
+  applySuggestedRole()
+  fetchData()
+})
+</script>
+
+<template>
+  <section class="workbench-tab">
+    <div v-if="loading" class="wb-loading">加载工作台中...</div>
+    <div v-else-if="error" class="wb-error">{{ error }}</div>
+
+    <template v-else>
+      <div v-if="suggestedRoleMeta" class="wb-intent-banner">
+        当前入口建议使用 <strong>{{ suggestedRoleMeta.label }}</strong> 视角，便于优先处理对应动作链路。
+      </div>
+
+      <section class="wb-role-shell">
+        <div class="wb-role-row">
+          <button
+            v-for="role in roleOptions"
+            :key="role.key"
+            class="role-chip"
+            :class="{ active: selectedRole === role.key }"
+            @click="switchRole(role.key)"
+          >
+            <span>{{ role.icon }} {{ role.label }}</span>
+          </button>
+        </div>
+        <p class="wb-role-desc">{{ selectedRoleMeta.desc }}</p>
+      </section>
+
+      <div class="wb-kpis">
+        <article class="kpi-card">
+          <span class="kpi-label">当前阶段</span>
+          <strong class="kpi-value">{{ currentStageLabel }}</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">待办任务</span>
+          <strong class="kpi-value">{{ Number(kpi.openTasks || 0) }}</strong>
+        </article>
+        <article class="kpi-card warn">
+          <span class="kpi-label">逾期任务</span>
+          <strong class="kpi-value">{{ Number(kpi.overdueTasks || 0) }}</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">待审批</span>
+          <strong class="kpi-value">{{ pendingApprovals.length }}</strong>
+        </article>
+      </div>
+
+      <div class="wb-ops">
+        <button class="wb-btn" @click="goTab('tasks')">去任务预警</button>
+        <button class="wb-btn" @click="goTab('overview')">查看概览</button>
+        <button class="wb-btn primary" @click="goToInterestCalc">利息计算引擎</button>
+        <select v-model="moduleLayoutMode" class="wb-select">
+          <option value="columns">分栏视图</option>
+          <option value="flow">流式视图</option>
+        </select>
+        <select v-model="moduleSort" class="wb-select">
+          <option value="priority">按优先级</option>
+          <option value="value">按数量</option>
+          <option value="alpha">按名称</option>
+        </select>
+        <select v-model="moduleScope" class="wb-select">
+          <option value="CURRENT">当前角色</option>
+          <option value="ALL">全部模块</option>
+        </select>
+      </div>
+
+      <StageGuidancePanel
+        :caseId="props.caseId"
+        @advance="handleStageAdvance"
+        @navigate="handleGateNavigate"
+      />
+
+      <div class="wb-modules">
+        <h3>模块直达</h3>
+        <div v-if="moduleLayoutMode === 'columns'" class="wb-columns">
+          <section v-for="column in ['left', 'center', 'right']" :key="column" class="wb-column">
+            <p class="wb-column-title">{{ columnTitles[column as ModuleColumnKey] }}</p>
+            <button
+              v-for="mod in modulesByColumns[column as ModuleColumnKey]"
+              :key="mod.key"
+              class="module-btn"
+              @click="goTab(mod.tab)"
+            >
+              <div class="module-top">
+                <span>{{ mod.icon }} {{ mod.label }}</span>
+                <strong>{{ mod.count }}</strong>
+              </div>
+              <div class="module-meta">
+                <span class="module-status" :class="mod.statusClass">{{ mod.statusLabel }}</span>
+                <span class="module-reason">{{ mod.statusReason }}</span>
+              </div>
+            </button>
+          </section>
+        </div>
+        <div v-else class="wb-grid">
+          <button
+            v-for="mod in quickModules"
+            :key="mod.key"
+            class="module-btn"
+            @click="goTab(mod.tab)"
+          >
+            <div class="module-top">
+              <span>{{ mod.icon }} {{ mod.label }}</span>
+              <strong>{{ mod.count }}</strong>
+            </div>
+            <div class="module-meta">
+              <span class="module-status" :class="mod.statusClass">{{ mod.statusLabel }}</span>
+              <span class="module-reason">{{ mod.statusReason }}</span>
+            </div>
+          </button>
+        </div>
+        <p v-if="!quickModules.length" class="wb-empty">当前筛选条件下暂无可展示模块</p>
+      </div>
+
+      <div class="wb-approvals" v-if="approvals.length > 0">
+        <h3>最近审批</h3>
+        <div class="approval-list">
+          <div v-for="row in approvals.slice(0, 5)" :key="row.approvalId" class="approval-row">
+            <span class="approval-title">{{ row.title }}</span>
+            <span class="approval-status" :class="row.status.toLowerCase()">{{ approvalStatusLabel(row.status) }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.workbench-tab { display: flex; flex-direction: column; gap: 16px; }
+.wb-loading { padding: 24px; text-align: center; color: var(--color-text-secondary); }
+.wb-error {
+  background: rgba(255, 59, 48, 0.12);
+  color: #d92027;
+  border: 1px solid rgba(217, 32, 39, 0.25);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.wb-intent-banner {
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.wb-role-shell {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  padding: 10px;
+}
+.wb-role-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.role-chip {
+  border: 1px solid var(--color-border);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.role-chip.active {
+  border-color: rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+}
+.wb-role-desc {
+  margin: 8px 2px 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.wb-kpis {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.kpi-card {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 10px;
+  padding: 12px;
+}
+.kpi-card.warn { border-color: rgba(245, 158, 11, 0.6); }
+.kpi-label { color: var(--color-text-secondary); font-size: 12px; }
+.kpi-value { display: block; font-size: 22px; margin-top: 6px; }
+.wb-ops { display: flex; gap: 8px; flex-wrap: wrap; }
+.wb-btn {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.wb-btn.primary {
+  border-color: rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+}
+.wb-select {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+}
+.wb-modules h3,
+.wb-approvals h3 { margin: 0 0 8px; font-size: 15px; }
+.wb-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.wb-columns {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wb-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wb-column-title {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.module-btn {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: left;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.module-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.module-meta { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.module-status {
+  width: fit-content;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+}
+.module-status.ok { background: rgba(34, 197, 94, 0.12); color: #166534; border-color: rgba(34, 197, 94, 0.3); }
+.module-status.todo { background: rgba(245, 158, 11, 0.12); color: #92400e; border-color: rgba(245, 158, 11, 0.3); }
+.module-status.hot { background: rgba(239, 68, 68, 0.12); color: #991b1b; border-color: rgba(239, 68, 68, 0.3); }
+.module-reason { font-size: 12px; color: var(--color-text-secondary); }
+.wb-empty { margin: 8px 0 0; font-size: 12px; color: var(--color-text-secondary); }
+.approval-list {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.approval-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+.approval-row:last-child { border-bottom: none; }
+.approval-title { color: var(--color-text); }
+.approval-status {
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+}
+.approval-status.pending { background: rgba(245, 158, 11, 0.12); color: #92400e; border-color: rgba(245, 158, 11, 0.3); }
+.approval-status.approved { background: rgba(34, 197, 94, 0.12); color: #166534; border-color: rgba(34, 197, 94, 0.3); }
+.approval-status.rejected { background: rgba(239, 68, 68, 0.12); color: #991b1b; border-color: rgba(239, 68, 68, 0.3); }
+@media (max-width: 960px) {
+  .wb-columns { grid-template-columns: 1fr; }
+}
+</style>

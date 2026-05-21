@@ -1,0 +1,46 @@
+﻿{
+  "ok": false,
+  "beforeCount": 2,
+  "deletedCount": 0,
+  "failedCount": 2,
+  "remainingCount": 2,
+  "deleted": [],
+  "failed": [
+    {
+      "tenantId": "T-NLIQMQ",
+      "status": 500,
+      "response": {
+        "code": "CONFIG_ERROR",
+        "message": "鏁版嵁搴撶粨鏋勭己澶? platform_app.support_ticket_updates",
+        "requestId": "REQ-mnqkrx83ofas"
+      }
+    },
+    {
+      "tenantId": "T-FXD6DE",
+      "status": 500,
+      "response": {
+        "code": "CONFIG_ERROR",
+        "message": "鏁版嵁搴撶粨鏋勭己澶? platform_app.support_ticket_updates",
+        "requestId": "REQ-mnqkrx92ajdy"
+      }
+    }
+  ],
+  "remaining": [
+    {
+      "tenantId": "T-NLIQMQ",
+      "slug": "team-260409051233",
+      "tenantName": "Playwright鏂板洟闃?260409051233",
+      "status": "ACTIVE",
+      "casesCount": 0,
+      "createdAt": "2026-04-08T21:14:25.679Z"
+    },
+    {
+      "tenantId": "T-FXD6DE",
+      "slug": "liangjian",
+      "tenantName": "LegalCoop Demo Tenant",
+      "status": "ACTIVE",
+      "casesCount": 0,
+      "createdAt": "2026-04-08T09:27:46.081Z"
+    }
+  ]
+}

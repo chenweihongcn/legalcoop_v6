@@ -1,0 +1,42 @@
+{
+  "caseId": "CASE_COMPLEX_001",
+  "title": "多主体复杂关联案件",
+  "stage": "S02_INVESTIGATION",
+  "subjects": [
+    {
+      "id": "SUBJ_A",
+      "name": "甲公司",
+      "role": "申请执行人"
+    },
+    {
+      "id": "SUBJ_B",
+      "name": "乙公司",
+      "role": "被执行人"
+    },
+    {
+      "id": "SUBJ_C",
+      "name": "丙公司",
+      "role": "关联公司"
+    },
+    {
+      "id": "SUBJ_D",
+      "name": "李某",
+      "role": "法定代表人"
+    }
+  ],
+  "graph": {
+    "nodes": 4,
+    "weakRelations": 2
+  },
+  "claims": [
+    {
+      "claim": "追加股东责任",
+      "elements": [
+        "未实缴出资",
+        "控制关系",
+        "损害债权实现"
+      ]
+    }
+  ],
+  "notes": "用于演示图谱、证据、第三人/救济路径。"
+}

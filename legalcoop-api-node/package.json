@@ -1,0 +1,40 @@
+{
+  "name": "legalcoop-api-node",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "prestart": "node scripts/isolation-gate.cjs",
+    "start": "node server.mjs",
+    "smoke:create:direct-standard": "node smoke_direct_standard_create.mjs",
+    "smoke:case:phase2:full-chain": "node smoke_phase2_submit_matrix.mjs",
+    "smoke:case:phase2:nonlit-ui": "node smoke_phase2_nonlit_ui_create.mjs",
+    "smoke:case:phase2:all": "npm run smoke:case:phase2:full-chain && npm run smoke:case:phase2:nonlit-ui",
+    "smoke:proceedings:phase1:api": "node scripts/proceedings-convert-phase1-api-smoke.mjs",
+    "smoke:proceedings:phase1:test": "node scripts/run-proceedings-convert-phase1-regression.mjs",
+    "gate:test:proceedings-convert-phase1": "node scripts/run-proceedings-convert-phase1-regression.mjs",
+    "gate:test:post-deploy-acceptance": "node scripts/run-test-post-deploy-acceptance.mjs",
+    "verify": "node scripts/isolation-gate.cjs",
+    "gate:isolation": "node scripts/isolation-gate.cjs",
+    "gate:p0": "node scripts/p0-gate-check.cjs",
+    "gate:role-model": "node scripts/role-model-compat-gate.cjs",
+    "gate:frontend-scope": "node scripts/frontend-scope-gate.cjs",
+    "gate:backend-scope": "node scripts/backend-scope-gate.cjs",
+    "gate:all": "node scripts/isolation-gate.cjs && node scripts/p0-gate-check.cjs && node scripts/role-model-compat-gate.cjs && node scripts/frontend-scope-gate.cjs && node scripts/backend-scope-gate.cjs",
+    "verify:role-model-api": "node scripts/probe-role-model-api.mjs",
+    "test:member-governance:single-team": "node --test scripts/member-governance.single-team.test.mjs",
+    "smoke:single-team:prod": "node scripts/smoke-single-team-production.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.400.0",
+    "@aws-sdk/s3-request-presigner": "^3.400.0",
+    "axios": "^1.13.6",
+    "bcryptjs": "^2.4.3",
+    "mammoth": "^1.11.0",
+    "pg": "^8.13.1",
+    "socks-proxy-agent": "^8.0.5",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "node-ssh": "^13.2.1"
+  }
+}

@@ -1,0 +1,1259 @@
+﻿<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { extractApiError } from '../composables/useApiError'
+import { caseApi } from '../api/cases'
+import { getTypeLabel } from '../config/caseTypeLabels'
+import { getCaseHandlingStatusLabel, getMainStatusLabel, toCaseHandlingStatus } from '../config/caseStageStatus'
+import type { CaseDetailDTO } from '../types/cases'
+import { useAuthStore } from '../stores/auth'
+import apiClient from '../api/client'
+import GraphTabView from './GraphTabView.vue'
+import PropertyPanoramaView from './PropertyPanoramaView.vue'
+import EvidenceTabView from './EvidenceTabView.vue'
+import DocumentTabView from './DocumentTabView.vue'
+import TimelineTabView from './TimelineTabView.vue'
+import TaskAlertTabView from './TaskAlertTabView.vue'
+import AuditTabView from './AuditTabView.vue'
+import FundTabView from './FundTabView.vue'
+import ArchiveTabView from './ArchiveTabView.vue'
+import CollaborationTabView from './CollaborationTabView.vue'
+import ScheduleTabView from './ScheduleTabView.vue'
+import CaseWorkbenchTabView from './CaseWorkbenchTabView.vue'
+import StatementWorkbenchView from './StatementWorkbenchView.vue'
+import FundSummaryBar from '../components/FundSummaryBar.vue'
+
+const route = useRoute()
+const router = useRouter()
+const caseId = computed(() => route.params.caseId as string)
+
+const detail = ref<CaseDetailDTO | null>(null)
+const loading = ref(false)
+const error = ref('')
+const activeTab = ref('workbench')
+const auth = useAuthStore()
+const isTeamLead = computed(() => auth.roleCode === 'team_lead')
+
+// ── Lifecycle transition state ──
+const LIFECYCLE_STAGES = ['INTAKE_REVIEWING', 'PENDING_SIGN_OR_ACCEPT', 'PROCESSING', 'CLOSURE_PENDING_ARCHIVE', 'ARCHIVED'] as const
+const LIFECYCLE_LABELS: Record<string, string> = {
+  INTAKE_REVIEWING: '收案研判中',
+  PENDING_SIGN_OR_ACCEPT: '待确认接案',
+  PROCESSING: '办理中',
+  CLOSURE_PENDING_ARCHIVE: '办结待归档',
+  ARCHIVED: '已归档',
+}
+const OBJECTIVE_STAGES = [
+  'PRE_PROCEDURE_NOT_STARTED',
+  'PRE_PROCEDURE_ONGOING',
+  'PRE_EXECUTION',
+  'EXECUTION_APPLICATION',
+  'FIRST_ENFORCEMENT',
+  'POST_TERMINATION_THIS_TIME_MANAGING',
+  'RESTORED_ENFORCEMENT',
+  'POST_TERMINATED_EXECUTION',
+] as const
+const OBJECTIVE_STAGE_SHORT_LABELS: Record<string, string> = {
+  PRE_PROCEDURE_NOT_STARTED: '诉前未启',
+  PRE_PROCEDURE_ONGOING: '诉前进行',
+  PRE_EXECUTION: '执前',
+  EXECUTION_APPLICATION: '申请执行',
+  FIRST_ENFORCEMENT: '首次执行',
+  POST_TERMINATION_THIS_TIME_MANAGING: '终本管理',
+  RESTORED_ENFORCEMENT: '恢复执行',
+  POST_TERMINATED_EXECUTION: '终结执行',
+}
+const OBJECTIVE_STAGE_TASKS: Record<string, string[]> = {
+  PRE_PROCEDURE_NOT_STARTED: ['立案咨询', '问题诊断', '风险评估', '费用预算'],
+  PRE_PROCEDURE_ONGOING: ['准备诉讼文书', '收集证据材料', '整理法律意见', '递交起诉状', '参加庭审'],
+  PRE_EXECUTION: ['执前调查', '送达执行通知', '制作执行方案', '查封/冻结资产', '谈判和解'],
+  EXECUTION_APPLICATION: ['起草申请书', '准备申请材料', '递交申请', '等待立案审查'],
+  FIRST_ENFORCEMENT: ['制定执行方案', '启动查封程序', '采取强制措施', '进行资产评估', '准备拍卖'],
+  POST_TERMINATION_THIS_TIME_MANAGING: ['编制终本报告', '办理移交手续', '归档案卷材料'],
+  RESTORED_ENFORCEMENT: ['评估恢复条件', '重新制订方案', '采取新的强制措施'],
+  POST_TERMINATED_EXECUTION: ['编制结案报告', '整理全部卷宗', '提交结案申请'],
+}
+const currentLifecycle = computed(() => {
+  const d = detail.value
+  if (!d) return 'PROCESSING'
+  const lifecycle = String(d.lifecycleStatus || '').trim().toUpperCase()
+  if (LIFECYCLE_STAGES.includes(lifecycle as any)) return lifecycle
+  const handling = toCaseHandlingStatus(d.stageCode, d.status, d.mainStatusCode, d.lifecycleStatus)
+  return LIFECYCLE_STAGES.includes(handling as any) ? handling : 'PROCESSING'
+})
+const currentObjectiveStageCode = computed(() => {
+  const main = String(detail.value?.mainStatusCode || '').toUpperCase()
+  if (main && OBJECTIVE_STAGES.includes(main as typeof OBJECTIVE_STAGES[number])) return main
+  if (currentLifecycle.value === 'INTAKE_REVIEWING' || currentLifecycle.value === 'PENDING_SIGN_OR_ACCEPT') return 'PRE_PROCEDURE_NOT_STARTED'
+  if (currentLifecycle.value === 'ARCHIVED' || currentLifecycle.value === 'CLOSURE_PENDING_ARCHIVE') return 'POST_TERMINATED_EXECUTION'
+  return 'PRE_PROCEDURE_ONGOING'
+})
+const currentObjectiveStageIndex = computed(() => {
+  const idx = OBJECTIVE_STAGES.indexOf(currentObjectiveStageCode.value as typeof OBJECTIVE_STAGES[number])
+  return idx >= 0 ? idx : 0
+})
+const objectiveProgressPercent = computed(() => {
+  return Math.round(((currentObjectiveStageIndex.value + 1) / OBJECTIVE_STAGES.length) * 100)
+})
+const interventionObjectiveStageCode = computed(() => {
+  const raw = String(detail.value?.lawyerEntryStageCode || '').trim().toUpperCase()
+  const normalized = raw.endsWith('_ENTRY') ? raw.replace(/_ENTRY$/, '') : raw
+  if (normalized && OBJECTIVE_STAGES.includes(normalized as typeof OBJECTIVE_STAGES[number])) return normalized
+  return currentObjectiveStageCode.value
+})
+const interventionObjectiveStageIndex = computed(() => {
+  const idx = OBJECTIVE_STAGES.indexOf(interventionObjectiveStageCode.value as typeof OBJECTIVE_STAGES[number])
+  return idx >= 0 ? idx : 0
+})
+const objectiveInterventionOffsetPercent = computed(() => {
+  return (interventionObjectiveStageIndex.value / OBJECTIVE_STAGES.length) * 100
+})
+const objectiveInterventionFillPercent = computed(() => {
+  const current = currentObjectiveStageIndex.value
+  const start = interventionObjectiveStageIndex.value
+  if (current < start) return 0
+  return ((current - start + 1) / OBJECTIVE_STAGES.length) * 100
+})
+const objectiveInterventionPercent = computed(() => {
+  const current = currentObjectiveStageIndex.value
+  const start = interventionObjectiveStageIndex.value
+  const remainingStageCount = Math.max(OBJECTIVE_STAGES.length - start, 1)
+  if (current < start) return 0
+  return Math.round(((current - start + 1) / remainingStageCount) * 100)
+})
+const currentObjectiveStageLabel = computed(() => getMainStatusLabel(currentObjectiveStageCode.value) || currentObjectiveStageCode.value)
+const objectiveStageNodes = computed(() => {
+  return OBJECTIVE_STAGES.map((code, idx) => ({
+    code,
+    order: idx + 1,
+    label: OBJECTIVE_STAGE_SHORT_LABELS[code] || getMainStatusLabel(code) || code,
+    active: idx === currentObjectiveStageIndex.value,
+    completed: idx < currentObjectiveStageIndex.value,
+    tasks: OBJECTIVE_STAGE_TASKS[code] || [],
+  }))
+})
+const currentLifecycleIndex = computed(() => {
+  const idx = LIFECYCLE_STAGES.indexOf(currentLifecycle.value as typeof LIFECYCLE_STAGES[number])
+  return idx >= 0 ? idx : 0
+})
+const lifecycleProgressPercent = computed(() => {
+  return Math.round(((currentLifecycleIndex.value + 1) / LIFECYCLE_STAGES.length) * 100)
+})
+const currentLifecycleLabel = computed(() => LIFECYCLE_LABELS[currentLifecycle.value] || currentLifecycle.value)
+const lifecycleStageNodes = computed(() => {
+  return LIFECYCLE_STAGES.map((code, idx) => ({
+    code,
+    order: idx + 1,
+    label: LIFECYCLE_LABELS[code] || code,
+    active: idx === currentLifecycleIndex.value,
+    completed: idx < currentLifecycleIndex.value,
+  }))
+})
+const canTransition = computed(() => auth.roleCode === 'team_lead' || auth.isAdmin)
+const availableTransitions = computed(() => LIFECYCLE_STAGES.filter(s => s !== currentLifecycle.value))
+const progressExpanded = ref(false)
+const showStageTasksModal = ref(false)
+const selectedStageCode = ref<string | null>(null)
+
+interface TransitionRecord { id: string; fromStatus: string; toStatus: string; reason: string | null; operatorName: string; createdAt: string; isRollback?: boolean }
+const transitionHistory = ref<TransitionRecord[]>([])
+const showTransitionModal = ref(false)
+const transitionTarget = ref('')
+const transitionReason = ref('')
+const transitionSaving = ref(false)
+const transitionError = ref('')
+
+function openTransitionModal(target: string) {
+  transitionTarget.value = target
+  transitionReason.value = ''
+  transitionError.value = ''
+  showTransitionModal.value = true
+}
+
+function openStageTasksModal(stageCode: string) {
+  selectedStageCode.value = stageCode
+  showStageTasksModal.value = true
+}
+
+const needsReason = computed(() => {
+  const fromIdx = LIFECYCLE_STAGES.indexOf(currentLifecycle.value as any)
+  const toIdx = LIFECYCLE_STAGES.indexOf(transitionTarget.value as any)
+  return fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx
+})
+
+const REASON_PLACEHOLDER: Record<string, string> = {
+  INTAKE_REVIEWING: '请填写回退原因',
+  PENDING_SIGN_OR_ACCEPT: '请填写回退原因',
+  PROCESSING: '请填写回退原因',
+  CLOSURE_PENDING_ARCHIVE: '请填写回退原因',
+  ARCHIVED: '如有需要，可填写归档说明',
+}
+const transitionPlaceholder = computed(() => REASON_PLACEHOLDER[transitionTarget.value] || '如有需要，可填写补充说明')
+
+function mapTransitionError(raw: string): string {
+  if (!raw) return '状态流转失败，请稍后重试'
+  if (raw.includes('toStatus is required') || raw.includes('请选择目标状态')) return '请选择目标状态'
+  if (raw.includes('INVALID_STATUS') || raw.includes('目标状态无效')) return '目标状态无效'
+  if (raw.includes('SELF_TRANSITION_NOT_ALLOWED')) return '目标状态与当前状态一致'
+  if (raw.includes('TRANSITION_DENIED') || raw.includes('不允许')) return '当前状态不允许流转到目标状态'
+  if (raw.includes('AUDIT_REASON_REQUIRED')) return '回退流转必须填写原因'
+  if (raw.includes('INSUFFICIENT_PRIVILEGE')) return '当前流转需要更高权限'
+  if (raw.includes('reason') || raw.includes('原因')) return REASON_PLACEHOLDER[transitionTarget.value] || '请填写流转原因'
+  if (raw.includes('无权限') || raw.includes('FORBIDDEN')) return '无权限执行此操作，需要团队主管或管理员角色'
+  return '状态流转失败，请稍后重试'
+}
+
+async function submitTransition() {
+  if (needsReason.value && !transitionReason.value.trim()) {
+    transitionError.value = REASON_PLACEHOLDER[transitionTarget.value] || '请填写流转原因'
+    return
+  }
+  transitionSaving.value = true
+  transitionError.value = ''
+  try {
+    await apiClient.post(`/api/tenant/cases/${caseId.value}/lifecycle-transition`, {
+      toStatus: transitionTarget.value,
+      reason: transitionReason.value || undefined,
+    })
+    showTransitionModal.value = false
+    await fetchDetail()
+    await fetchTransitionHistory()
+  } catch (e: unknown) {
+    transitionError.value = mapTransitionError((e as any)?.response?.data?.message || '')
+  } finally { transitionSaving.value = false }
+}
+
+async function fetchTransitionHistory() {
+  try {
+    const res = await apiClient.get(`/api/tenant/cases/${caseId.value}/lifecycle-transitions`)
+    transitionHistory.value = res.data?.items || []
+  } catch { transitionHistory.value = [] }
+}
+
+const tabs = [
+  { key: 'workbench', label: '工作台' },
+  { key: 'graph', label: '案件关系' },
+  { key: 'property', label: '财产全景' },
+  { key: 'evidence', label: '证据中心' },
+  { key: 'statements', label: '资金流水' },
+  { key: 'timeline', label: '时间线' },
+  { key: 'tasks', label: '任务/预警' },
+  { key: 'funds', label: '案款' },
+  { key: 'files', label: '文件/卷宗' },
+  { key: 'audit', label: '审计' },
+  { key: 'archive', label: '归档/复盘' },
+  { key: 'collaboration', label: '协作/对接' },
+  { key: 'schedule', label: '日程/计划' },
+]
+
+const activeTabs = ['workbench', 'graph', 'property', 'evidence', 'statements', 'files', 'timeline', 'tasks', 'funds', 'audit', 'archive', 'collaboration', 'schedule']
+
+const fundSubView = ref('')
+
+function setActiveTab(tab: string, subView?: string) {
+  // Compat: old tab names → merged property panorama
+  if (tab === 'assets' || tab === 'clues') tab = 'property'
+  if (!activeTabs.includes(tab)) return
+  if (tab === 'funds' && subView) fundSubView.value = subView
+  if (activeTab.value === tab && !subView) return
+  activeTab.value = tab
+  const nextQuery = {
+    ...route.query,
+    tab,
+  }
+  router.replace({ query: nextQuery })
+}
+
+function syncTabFromQuery() {
+  let queryTab = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
+  if (queryTab === 'assets' || queryTab === 'clues') queryTab = 'property'
+  if (typeof queryTab === 'string' && activeTabs.includes(queryTab)) {
+    activeTab.value = queryTab
+  }
+}
+
+const stageMap: Record<string, string> = {
+  // ── 统一映射到团队承办五状态口径（含旧值兼容） ──
+  INTAKE_REVIEWING: '收案研判中',
+  PENDING_SIGN_OR_ACCEPT: '待确认接案',
+  PROCESSING: '办理中',
+  CLOSURE_PENDING_ARCHIVE: '办结待归档',
+  ARCHIVED: '已归档',
+  PRE_PROCEDURE_NOT_STARTED: '收案研判中',
+  PRE_PROCEDURE_ONGOING: '待确认接案',
+  PRE_EXECUTION: '办理中',
+  EXECUTION_APPLICATION: '办理中',
+  FIRST_ENFORCEMENT: '办理中',
+  RESTORED_ENFORCEMENT: '办理中',
+  INTAKE_APPROVAL: '待确认接案',
+  INTAKE_REVIEW: '收案研判中',
+  IN_PROGRESS: '办理中',
+  PAUSED: '办理中',
+  SUSPENDED: '办理中',
+  HOLD: '办理中',
+  MANDATE_TERMINATED: '办结待归档',
+  WITHDRAWN: '办结待归档',
+  TERMINATED_MANDATE: '办结待归档',
+  CANCELLED_MANDATE: '办结待归档',
+  POST_TERMINATED_EXECUTION: '办结待归档',
+  EXEC_COMPLETED: '办结待归档',
+  CLOSED: '办结待归档',
+}
+
+const riskLabels: Record<string, string> = { HIGH: '高风险', MEDIUM: '中等', NORMAL: '正常', LOW: '低风险' }
+
+async function fetchDetail() {
+  loading.value = true
+  error.value = ''
+  try {
+    detail.value = await caseApi.getCaseDetail(caseId.value)
+  } catch (e: unknown) {
+    const info = extractApiError(e)
+    error.value = info.message
+  } finally {
+    loading.value = false
+  }
+}
+
+// ====== Edit modal state ======
+const showEdit = ref(false)
+const editForm = ref<Record<string, string>>({})
+const editSaving = ref(false)
+const editError = ref('')
+
+function openEditModal() {
+  if (!detail.value) return
+  editForm.value = {
+    caseName: detail.value.caseName ?? '',
+    clientName: detail.value.clientName ?? '',
+    stageCode: detail.value.stageCode ?? '',
+    riskLevel: detail.value.riskLevel ?? '',
+    filingCourt: detail.value.filingCourt ?? '',
+    managerLawyerId: detail.value.managerLawyer ?? '',
+  }
+  editError.value = ''
+  showEdit.value = true
+}
+
+async function saveEdit() {
+  editSaving.value = true
+  editError.value = ''
+  try {
+    const fields: Record<string, string> = {}
+    // Only send changed fields
+    if (editForm.value.caseName !== (detail.value?.caseName || '')) fields.caseName = String(editForm.value.caseName || '')
+    if (editForm.value.clientName !== (detail.value?.clientName || '')) fields.clientName = String(editForm.value.clientName || '')
+    if (editForm.value.stageCode !== (detail.value?.stageCode || '')) fields.stageCode = String(editForm.value.stageCode || '')
+    if (editForm.value.riskLevel !== (detail.value?.riskLevel || '')) fields.riskLevel = String(editForm.value.riskLevel || '')
+    if (editForm.value.filingCourt !== (detail.value?.filingCourt || '')) fields.filingCourt = String(editForm.value.filingCourt || '')
+    if (editForm.value.managerLawyerId !== (detail.value?.managerLawyer || '')) fields.managerLawyerId = String(editForm.value.managerLawyerId || '')
+    if (Object.keys(fields).length === 0) { showEdit.value = false; return }
+    const updated = await caseApi.updateCase(caseId.value, fields)
+    showEdit.value = false
+    await fetchDetail()
+    if (updated?.matterRecalc?.currentMainItemCodeInvalid) {
+      alert('阶段切换后原主事项已不适用，系统已自动清空，请在事项配置处重新选择。')
+    } else if (updated?.matterRecalc?.subItemsTrimmed) {
+      alert('阶段切换后子事项已按规则自动收敛，请确认事项组合。')
+    }
+  } catch (e: unknown) {
+    editError.value = (e as any)?.response?.data?.message || '保存失败'
+  } finally {
+    editSaving.value = false
+  }
+}
+
+// ====== Close modal state ======
+const showClose = ref(false)
+const closeForm = ref({ reason: '', resultNote: '' })
+const closeSaving = ref(false)
+const closeError = ref('')
+const isClosed = computed(() => {
+  const ls = String(detail.value?.lifecycleStatus || '').toUpperCase()
+  return ls === 'ARCHIVED' || ls === 'CLOSURE_PENDING_ARCHIVE' || detail.value?.status === 'CLOSED'
+})
+
+function openCloseModal() {
+  closeForm.value = { reason: '', resultNote: '' }
+  closeError.value = ''
+  showClose.value = true
+}
+
+async function submitClose() {
+  if (!closeForm.value.reason.trim()) {
+    closeError.value = '结案原因不能为空'
+    return
+  }
+  closeSaving.value = true
+  closeError.value = ''
+  try {
+    await caseApi.closeCase(caseId.value, closeForm.value.reason, closeForm.value.resultNote)
+    showClose.value = false
+    await fetchDetail()
+  } catch (e: unknown) {
+    closeError.value = (e as any)?.response?.data?.message || '结案失败'
+  } finally {
+    closeSaving.value = false
+  }
+}
+
+// ====== Delete modal state ======
+const showDelete = ref(false)
+const deleteConfirmInput = ref('')
+const deleteDeleting = ref(false)
+const deleteError = ref('')
+
+const deleteConfirmMatch = computed(() => {
+  if (!detail.value) return false
+  return deleteConfirmInput.value.trim() === detail.value.caseNo
+})
+
+function openDeleteModal() {
+  deleteConfirmInput.value = ''
+  deleteError.value = ''
+  showDelete.value = true
+}
+
+async function submitDelete() {
+  if (!deleteConfirmMatch.value || !detail.value) return
+  deleteDeleting.value = true
+  deleteError.value = ''
+  try {
+    await caseApi.deleteCase(caseId.value)
+    showDelete.value = false
+    router.push({ name: 'cases' })
+  } catch (e: unknown) {
+    deleteError.value = (e as any)?.response?.data?.message || '删除失败'
+  } finally {
+    deleteDeleting.value = false
+  }
+}
+
+watch(caseId, fetchDetail)
+watch(() => route.query.tab, syncTabFromQuery)
+onMounted(() => {
+  syncTabFromQuery()
+  fetchDetail()
+  fetchTransitionHistory()
+})
+</script>
+
+<template>
+  <div class="case-detail-page">
+    <!-- Back button -->
+    <button class="btn-back" @click="router.push({ name: 'cases' })">
+      ← 返回列表
+    </button>
+
+    <!-- Loading / Error -->
+    <div v-if="loading" class="loading-state">
+      <div class="spinner"></div>
+      <p>加载中...</p>
+    </div>
+    <div v-else-if="error" class="error-banner">{{ error }}</div>
+
+    <!-- Detail -->
+    <template v-else-if="detail">
+      <!-- Page header -->
+      <header class="detail-header">
+        <div class="header-main">
+          <h1>{{ detail.caseName }}</h1>
+          <span :class="['stage-tag', `stage-${toCaseHandlingStatus(detail.stageCode, detail.status, detail.mainStatusCode, detail.lifecycleStatus)}`]">
+            {{ getCaseHandlingStatusLabel(detail.stageCode, detail.status, detail.mainStatusCode, detail.lifecycleStatus) || detail.stageCode }}
+          </span>
+          <span :class="['risk-tag', `risk-${detail.riskLevel}`]">
+            {{ riskLabels[detail.riskLevel] ?? detail.riskLevel }}
+          </span>
+          <button class="btn-edit" id="case-edit-btn" @click="openEditModal" v-if="!isClosed">✏️ 编辑</button>
+          <button class="btn-close-case" id="case-close-btn" @click="openCloseModal" v-if="!isClosed">❌ 结案</button>
+          <span v-if="isClosed" class="closed-badge">✅ 已结案</span>
+          <button class="btn-delete-case" id="case-delete-btn" @click="openDeleteModal" v-if="isTeamLead || auth.isAdmin">🗑️ 永久删除</button>
+        </div>
+        <p class="header-meta">{{ detail.caseNo }} · {{ getTypeLabel(detail.caseType) }}</p>
+
+        <div class="progress-panel">
+          <button class="progress-panel-toggle" @click="progressExpanded = !progressExpanded" :aria-expanded="progressExpanded">
+            <span class="progress-panel-summary">
+              <span class="pps-item"><span class="pps-dot pps-dot--blue"></span>{{ currentObjectiveStageLabel }} · {{ objectiveInterventionPercent }}%</span>
+              <span class="pps-sep">|</span>
+              <span class="pps-item"><span class="pps-dot pps-dot--green"></span>{{ currentLifecycleLabel }} · {{ lifecycleProgressPercent }}%</span>
+            </span>
+            <span class="progress-panel-chevron" :class="{ 'progress-panel-chevron--open': progressExpanded }">&#8964;</span>
+          </button>
+          <div class="progress-panel-body" :class="{ 'progress-panel-body--open': progressExpanded }">
+        <section class="status-overview" id="objective-stage-progress-bar">
+          <article class="status-block">
+            <div class="status-block-head">
+              <div class="status-block-summary">
+                <h3 class="status-block-title">案件客观阶段：{{ currentObjectiveStageLabel }}</h3>
+                <p class="status-block-subtitle">全流程 {{ objectiveProgressPercent }}% ｜ 承办内 {{ objectiveInterventionPercent }}%</p>
+              </div>
+              <span class="status-block-percent">{{ objectiveInterventionPercent }}%</span>
+            </div>
+            <div class="status-track objective-track" role="progressbar" :aria-valuenow="objectiveInterventionPercent" aria-valuemin="0" aria-valuemax="100" aria-label="案件客观阶段承办内进度">
+              <div class="status-fill status-fill--anchored" :style="{ left: `${objectiveInterventionOffsetPercent}%`, width: `${objectiveInterventionFillPercent}%` }"></div>
+            </div>
+            <div class="status-node-row">
+              <div v-for="node in objectiveStageNodes" :key="node.code" class="status-node status-node--clickable" :class="{ 'status-node--active': node.active, 'status-node--done': node.completed }" @click="openStageTasksModal(node.code)" role="button" :title="`点击查看${node.label}的工作清单`">
+                <span class="status-node-index">{{ node.order }}</span>
+                <span class="status-node-label">{{ node.label }}</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="status-block" id="lifecycle-progress-bar">
+            <div class="status-block-head">
+              <h3 class="status-block-title">团队承办状态：{{ currentLifecycleLabel }}</h3>
+              <span class="status-block-percent">{{ lifecycleProgressPercent }}%</span>
+            </div>
+            <div class="status-track team-track" role="progressbar" :aria-valuenow="lifecycleProgressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="团队承办状态进度">
+              <div class="status-fill" :style="{ width: `${lifecycleProgressPercent}%` }"></div>
+            </div>
+            <div class="status-node-row">
+              <div v-for="node in lifecycleStageNodes" :key="node.code" class="status-node" :class="{ 'status-node--active': node.active, 'status-node--done': node.completed }">
+                <span class="status-node-index">{{ node.order }}</span>
+                <span class="status-node-label">{{ node.label }}</span>
+              </div>
+            </div>
+          </article>
+
+          <div class="status-flow-actions" v-if="canTransition && availableTransitions.length > 0">
+            <span class="status-flow-label">流转到：</span>
+            <button v-for="t in availableTransitions" :key="t" class="btn-transition" :id="`btn-lc-${t}`" @click="openTransitionModal(t)">
+              {{ LIFECYCLE_LABELS[t] }}
+            </button>
+          </div>
+        </section>
+          </div>
+        </div>
+      </header>
+
+      <!-- Fund Summary Bar (always visible) -->
+      <FundSummaryBar :caseId="caseId" @navigate="setActiveTab" />
+
+      <!-- Tab bar -->
+      <nav class="tab-bar">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          :class="['tab-btn', { active: activeTab === tab.key, disabled: !activeTabs.includes(tab.key) }]"
+          @click="setActiveTab(tab.key)"
+        >
+          {{ tab.label }}
+          <span v-if="!activeTabs.includes(tab.key)" class="wip">待建设</span>
+        </button>
+      </nav>
+
+      <!-- Tab content -->
+      <div class="tab-content">
+        <!-- Workbench -->
+        <CaseWorkbenchTabView
+          v-if="activeTab === 'workbench'"
+          :caseId="caseId"
+          @navigate="setActiveTab"
+          @refresh-detail="fetchDetail"
+        />
+
+        <!-- Graph -->
+        <GraphTabView v-if="activeTab === 'graph'" :caseId="caseId" @navigate="setActiveTab" />
+
+        <!-- Property Panorama (Clues + Assets merged) -->
+        <PropertyPanoramaView v-if="activeTab === 'property'" :caseId="caseId" @navigate="setActiveTab" />
+
+        <!-- Evidence -->
+        <EvidenceTabView v-if="activeTab === 'evidence'" :caseId="caseId" />
+
+        <!-- Statements / Capital Flow -->
+        <StatementWorkbenchView v-if="activeTab === 'statements'" :caseId="caseId" />
+
+        <!-- Documents/Files -->
+        <DocumentTabView v-if="activeTab === 'files'" :caseId="caseId" />
+
+        <!-- Timeline -->
+        <TimelineTabView v-if="activeTab === 'timeline'" :caseId="caseId" @navigate="setActiveTab" />
+
+        <!-- Tasks & Alerts -->
+        <TaskAlertTabView v-if="activeTab === 'tasks'" :caseId="caseId" />
+
+        <!-- Audit -->
+        <AuditTabView v-if="activeTab === 'audit'" :caseId="caseId" />
+
+        <!-- Funds -->
+        <FundTabView v-if="activeTab === 'funds'" :caseId="caseId" :initialView="fundSubView" />
+
+        <!-- Archive / Retrospective -->
+        <ArchiveTabView v-if="activeTab === 'archive'" :caseId="caseId" />
+
+        <!-- Collaboration / Court Contacts -->
+        <CollaborationTabView v-if="activeTab === 'collaboration'" :caseId="caseId" />
+
+        <!-- Schedule / Calendar -->
+        <ScheduleTabView v-if="activeTab === 'schedule'" :caseId="caseId" />
+
+        <!-- Placeholder for inactive tabs -->
+        <div v-if="!activeTabs.includes(activeTab)" class="placeholder-tab">
+          <p>🚧 {{ tabs.find(t => t.key === activeTab)?.label }} — 待建设</p>
+        </div>
+      </div>
+    </template>
+
+    <!-- Stage Tasks Modal -->
+    <div v-if="showStageTasksModal" class="stage-tasks-overlay" @click.self="showStageTasksModal = false">
+      <div class="stage-tasks-popover">
+        <div class="stage-tasks-header">
+          <h3 class="stage-tasks-title">{{ OBJECTIVE_STAGE_SHORT_LABELS[selectedStageCode || ''] || '阶段工作清单' }}</h3>
+          <button class="stage-tasks-close" @click="showStageTasksModal = false">×</button>
+        </div>
+        <ul class="stage-tasks-list">
+          <li v-for="(task, idx) in (OBJECTIVE_STAGE_TASKS[selectedStageCode || ''] || [])"
+              :key="idx"
+              class="stage-tasks-item">
+            {{ task }}
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div v-if="showEdit" class="modal-overlay" @click.self="showEdit = false">
+      <div class="modal-box" id="case-edit-modal">
+        <h2>编辑案件</h2>
+        <div v-if="editError" class="edit-error">{{ editError }}</div>
+        <div class="edit-field">
+          <label>案件名称</label>
+          <input v-model="editForm.caseName" id="edit-caseName" />
+        </div>
+        <div class="edit-field">
+          <label>客户名称</label>
+          <input v-model="editForm.clientName" id="edit-clientName" />
+        </div>
+        <div class="edit-field">
+          <label>阶段</label>
+          <select v-model="editForm.stageCode" id="edit-stageCode">
+            <option v-for="(label, code) in stageMap" :key="code" :value="code">{{ label }}</option>
+          </select>
+        </div>
+        <div class="edit-field">
+          <label>风险等级</label>
+          <select v-model="editForm.riskLevel" id="edit-riskLevel">
+            <option value="LOW">低</option>
+            <option value="MEDIUM">中等</option>
+            <option value="NORMAL">正常</option>
+            <option value="HIGH">高</option>
+          </select>
+        </div>
+        <div class="edit-field">
+          <label>管辖法院</label>
+          <input v-model="editForm.filingCourt" id="edit-filingCourt" />
+        </div>
+        <div class="edit-field">
+          <label>承办律师</label>
+          <input v-model="editForm.managerLawyerId" id="edit-managerLawyerId" placeholder="如 U-1001（选填）" />
+        </div>
+        <div class="edit-actions">
+          <button class="btn-cancel" @click="showEdit = false">取消</button>
+          <button class="btn-save" id="case-edit-save" :disabled="editSaving" @click="saveEdit">
+            {{ editSaving ? '保存中...' : '保存' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Close Case Modal -->
+    <div v-if="showClose" class="modal-overlay" @click.self="showClose = false">
+      <div class="modal-box" id="case-close-modal">
+        <h2>结案确认</h2>
+        <div v-if="closeError" class="edit-error">{{ closeError }}</div>
+        <div class="edit-field">
+          <label>结案原因 <span class="required">*</span></label>
+          <textarea v-model="closeForm.reason" id="close-reason" rows="3" placeholder="请输入结案原因..."></textarea>
+        </div>
+        <div class="edit-field">
+          <label>执行结果备注</label>
+          <textarea v-model="closeForm.resultNote" id="close-resultNote" rows="2" placeholder="可选，如回收情况等..."></textarea>
+        </div>
+        <div class="edit-actions">
+          <button class="btn-cancel" @click="showClose = false">取消</button>
+          <button class="btn-danger" id="case-close-confirm" :disabled="closeSaving" @click="submitClose">
+            {{ closeSaving ? '结案中...' : '确认结案' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lifecycle Transition Modal -->
+    <div v-if="showTransitionModal" class="modal-overlay" @click.self="showTransitionModal = false">
+      <div class="modal-box" id="lifecycle-transition-modal">
+        <h2>案件状态流转</h2>
+        <p class="transition-desc">
+          {{ LIFECYCLE_LABELS[currentLifecycle] }} → <strong>{{ LIFECYCLE_LABELS[transitionTarget] }}</strong>
+          <span v-if="needsReason">（回退）</span>
+        </p>
+        <div v-if="transitionError" class="edit-error">{{ transitionError }}</div>
+        <div class="edit-field" v-if="needsReason">
+          <label>回退原因 <span class="required">*</span></label>
+          <textarea v-model="transitionReason" id="transition-reason" rows="3" :placeholder="transitionPlaceholder"></textarea>
+        </div>
+        <div class="edit-actions">
+          <button class="btn-cancel" @click="showTransitionModal = false">取消</button>
+          <button class="btn-save" id="transition-confirm" :disabled="transitionSaving" @click="submitTransition">
+            {{ transitionSaving ? '提交中...' : '确认流转' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Case Modal -->
+    <div v-if="showDelete" class="modal-overlay" @click.self="showDelete = false">
+      <div class="modal-box delete-modal" id="case-delete-modal">
+        <h2>🚨 永久删除案件</h2>
+        <div class="delete-warning">
+          <p><strong>⚠️ 此操作不可撤销！</strong></p>
+          <p>将永久删除案件 <strong>{{ detail?.caseNo }}</strong> 及其所有关联数据：</p>
+          <ul>
+            <li>所有任务记录</li>
+            <li>所有文书/文件</li>
+            <li>所有证据材料</li>
+            <li>所有案款记录</li>
+            <li>所有调查线索</li>
+            <li>所有通知和审计记录</li>
+          </ul>
+        </div>
+        <div v-if="deleteError" class="edit-error">{{ deleteError }}</div>
+        <div class="edit-field">
+          <label>请输入案件编号 <strong>{{ detail?.caseNo }}</strong> 以确认删除：</label>
+          <input v-model="deleteConfirmInput" id="delete-confirm-input" 
+                 :placeholder="detail?.caseNo" autocomplete="off" />
+        </div>
+        <div class="edit-actions">
+          <button class="btn-cancel" @click="showDelete = false">取消</button>
+          <button class="btn-danger" id="case-delete-confirm" 
+                  :disabled="!deleteConfirmMatch || deleteDeleting" @click="submitDelete">
+            {{ deleteDeleting ? '删除中...' : '☢️ 确认永久删除' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.case-detail-page { padding: 0; }
+.btn-back {
+  background: none; border: none; color: var(--color-primary);
+  cursor: pointer; font-size: 14px; margin-bottom: 16px; padding: 0;
+}
+.btn-back:hover { text-decoration: underline; }
+.loading-state { text-align: center; padding: 40px; color: var(--color-text-secondary); }
+.spinner {
+  width: 32px; height: 32px; border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary); border-radius: 50%;
+  animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.error-banner {
+  background: rgba(255,59,48,0.15); color: #ff3b30; padding: 10px 16px;
+  border-radius: 8px; margin-bottom: 12px;
+}
+.detail-header { margin-bottom: 20px; }
+.header-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.header-main h1 { font-size: 22px; font-weight: 700; }
+.header-meta { color: var(--color-text-secondary); font-size: 14px; margin-top: 4px; }
+.stage-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 12px; font-weight: 600;
+}
+.stage-INTAKE_REVIEWING { background: #eef2ff; color: #4f46e5; }
+.stage-PENDING_SIGN_OR_ACCEPT { background: #ede9fe; color: #6d28d9; }
+.stage-PROCESSING { background: #dbeafe; color: #1d4ed8; }
+.stage-CLOSURE_PENDING_ARCHIVE { background: #fee2e2; color: #b91c1c; }
+.stage-ARCHIVED { background: #e5e7eb; color: #4b5563; }
+.risk-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;
+}
+.risk-HIGH { background: rgba(255,59,48,0.15); color: #ff3b30; }
+.risk-NORMAL { background: rgba(52,199,89,0.15); color: #34c759; }
+.risk-LOW { background: rgba(142,142,147,0.15); color: #8e8e93; }
+
+/* Tab bar */
+.tab-bar {
+  display: flex; gap: 2px; border-bottom: 2px solid var(--color-border);
+  margin-bottom: 20px; flex-wrap: wrap;
+}
+.tab-btn {
+  background: none; border: none; color: var(--color-text-secondary);
+  padding: 8px 14px; cursor: pointer; font-size: 14px; border-bottom: 2px solid transparent;
+  margin-bottom: -2px; transition: all 0.2s; position: relative;
+}
+.tab-btn.active { color: var(--color-primary); border-bottom-color: var(--color-primary); font-weight: 600; }
+.tab-btn.disabled { opacity: 0.45; cursor: default; }
+.tab-btn .wip {
+  font-size: 10px; background: var(--color-surface); color: var(--color-text-secondary);
+  padding: 1px 4px; border-radius: 3px; margin-left: 4px; vertical-align: super;
+}
+
+/* Placeholder */
+.placeholder-tab {
+  text-align: center; padding: 60px; color: var(--color-text-secondary);
+  background: var(--color-surface); border-radius: 10px; font-size: 16px;
+}
+
+/* Edit button */
+.btn-edit {
+  background: var(--color-primary); color: #fff; border: none; border-radius: 6px;
+  padding: 4px 12px; font-size: 13px; cursor: pointer; margin-left: auto;
+  transition: opacity 0.2s;
+}
+.btn-edit:hover { opacity: 0.85; }
+
+/* Modal overlay */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center; z-index: 1000;
+}
+.modal-box {
+  background: var(--color-surface); border-radius: 12px; padding: 24px;
+  width: 420px; max-width: 90vw; max-height: 80vh; overflow-y: auto;
+  border: 1px solid var(--color-border);
+}
+.modal-box h2 { margin: 0 0 16px; font-size: 18px; }
+.edit-error {
+  background: rgba(255,59,48,0.15); color: #ff3b30; padding: 8px 12px;
+  border-radius: 6px; margin-bottom: 12px; font-size: 13px;
+}
+.edit-field { margin-bottom: 12px; }
+.edit-field label { display: block; font-size: 13px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.edit-field input, .edit-field select {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--color-border);
+  border-radius: 6px; font-size: 14px; background: var(--color-bg);
+  color: var(--color-text); box-sizing: border-box;
+}
+.edit-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.btn-cancel {
+  background: none; border: 1px solid var(--color-border); border-radius: 6px;
+  padding: 6px 16px; cursor: pointer; color: var(--color-text); font-size: 14px;
+}
+.btn-save {
+  background: var(--color-primary); color: #fff; border: none; border-radius: 6px;
+  padding: 6px 16px; cursor: pointer; font-size: 14px;
+}
+.btn-save:disabled { opacity: 0.5; cursor: default; }
+
+/* Close case button */
+.btn-close-case {
+  background: rgba(255,59,48,0.1); color: #d9231b; border: 1.5px solid rgba(255,59,48,0.55);
+  border-radius: 6px; padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-close-case:hover { background: rgba(255,59,48,0.22); border-color: #ff3b30; }
+.closed-badge {
+  font-size: 13px; color: #34c759; background: rgba(52,199,89,0.12);
+  padding: 4px 10px; border-radius: 6px; font-weight: 600;
+}
+.btn-danger {
+  background: #ff3b30; color: #fff; border: none; border-radius: 6px;
+  padding: 6px 16px; cursor: pointer; font-size: 14px;
+}
+.btn-danger:disabled { opacity: 0.5; cursor: default; }
+.edit-field textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--color-border);
+  border-radius: 6px; font-size: 14px; background: var(--color-bg);
+  color: var(--color-text); box-sizing: border-box; resize: vertical;
+  font-family: inherit;
+}
+.required { color: #ff3b30; }
+
+/* Delete case button */
+.btn-delete-case {
+  background: rgba(255,59,48,0.06); color: #d9231b; border: 1.5px solid rgba(255,59,48,0.45);
+  border-radius: 6px; padding: 4px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: all 0.2s; margin-left: 4px;
+}
+.btn-delete-case:hover { background: rgba(255,59,48,0.15); border-color: #ff3b30; }
+
+/* Delete modal */
+.delete-modal { border: 2px solid rgba(255,59,48,0.4); }
+.delete-warning {
+  background: rgba(255,59,48,0.08); border: 1px solid rgba(255,59,48,0.2);
+  border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;
+  font-size: 13px; line-height: 1.6;
+}
+.delete-warning p { margin: 0 0 6px; }
+.delete-warning ul { margin: 6px 0 0; padding-left: 20px; }
+.delete-warning li { margin-bottom: 2px; color: var(--color-text-secondary); }
+
+/* Progress overview */
+/* ── Progress panel toggle ── */
+.progress-panel {
+  margin-top: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(248,250,252,0.95) 100%);
+}
+
+.progress-panel-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+.progress-panel-toggle:hover {
+  background: rgba(49, 89, 240, 0.04);
+}
+
+.progress-panel-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pps-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.pps-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+}
+.pps-dot--blue  { background: #3159f0; }
+.pps-dot--green { background: #3dc75a; }
+
+.pps-sep {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.progress-panel-chevron {
+  font-size: 18px;
+  color: #94a3b8;
+  line-height: 1;
+  transition: transform 0.25s ease;
+  flex: 0 0 auto;
+}
+.progress-panel-chevron--open {
+  transform: rotate(180deg);
+}
+
+.progress-panel-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.progress-panel-body--open {
+  max-height: 600px;
+}
+
+.status-overview {
+  padding: 0 14px 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.status-block {
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 12px 0 0;
+  background: none;
+}
+
+.status-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.status-block-summary {
+  min-width: 0;
+}
+
+.status-block-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.status-block-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.status-block-percent {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.status-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.24);
+  overflow: hidden;
+}
+
+.status-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 420ms ease, left 420ms ease;
+}
+
+.objective-track .status-fill {
+  background: linear-gradient(90deg, #5da6ff 0%, #3159f0 100%);
+}
+
+.team-track .status-fill {
+  background: linear-gradient(90deg, #5dc768 0%, #3159f0 100%);
+}
+
+.status-node-row {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+}
+
+.status-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-node-index {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  color: #64748b;
+  background: #eef2f7;
+  flex: 0 0 26px;
+}
+
+.status-node-label {
+  font-size: 13px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-node--active .status-node-index {
+  border-color: #3159f0;
+  background: #3159f0;
+  color: #fff;
+}
+
+.status-node--active .status-node-label {
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+.status-node--done .status-node-index {
+  border-color: #3159f0;
+  color: #3159f0;
+  background: #eaf0ff;
+}
+
+.status-node--done .status-node-label {
+  color: #334155;
+}
+
+.status-flow-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.status-flow-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.btn-transition {
+  background: rgba(99,102,241,0.1); color: var(--color-primary); border: 1px solid rgba(99,102,241,0.3);
+  border-radius: 10px; padding: 6px 14px; font-size: 14px; line-height: 1.1; cursor: pointer; transition: all 0.15s;
+}
+.btn-transition:hover { background: var(--color-primary); color: #fff; }
+
+@media (max-width: 960px) {
+  .status-block-percent {
+    font-size: 28px;
+  }
+
+  .status-node-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .status-flow-label,
+  .btn-transition {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .status-block {
+    padding: 10px;
+  }
+
+  .status-block-title {
+    font-size: 14px;
+  }
+
+  .status-block-percent {
+    font-size: 22px;
+  }
+
+  .status-node-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .status-flow-label,
+  .btn-transition {
+    font-size: 13px;
+  }
+}
+
+/* Transition modal */
+.transition-desc { font-size: 14px; margin: 0 0 14px; color: var(--color-text-secondary); }
+
+/* Status node clickable */
+.status-node--clickable {
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.status-node--clickable:hover {
+  transform: scale(1.08);
+}
+.status-node--clickable:hover .status-node-index {
+  box-shadow: 0 2px 8px rgba(49, 89, 240, 0.3);
+}
+
+/* Stage tasks modal */
+.stage-tasks-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  animation: fadeIn 0.2s;
+}
+
+.stage-tasks-popover {
+  background: #fff;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 420px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  padding: 20px;
+  animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stage-tasks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.stage-tasks-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.stage-tasks-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #94a3b8;
+  transition: color 0.15s;
+  line-height: 1;
+}
+.stage-tasks-close:hover {
+  color: #334155;
+}
+
+.stage-tasks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.stage-tasks-item {
+  padding: 10px 0;
+  font-size: 13px;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stage-tasks-item::before {
+  content: '○';
+  color: #3159f0;
+  font-weight: 700;
+  font-size: 14px;
+  flex: 0 0 16px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+</style>
+

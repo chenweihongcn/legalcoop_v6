@@ -1,0 +1,40 @@
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/
+
+# Node
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Frontend build/cache
+**/dist/
+**/.vite/
+**/.cache/
+
+# Java/Maven
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+
+# Python
+__pycache__/
+*.pyc
+
+# Env/local secrets
+.env
+.env.*
+!.env.example
+
+# Coverage/test artifacts
+coverage/
+playwright-report/
+**/test-results/

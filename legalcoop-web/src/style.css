@@ -1,0 +1,129 @@
+/* ─── Global Reset & Base Styles ─── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import './styles/ops-density-tokens.css';
+
+/* ─── Light Business Theme Variables ─── */
+:root {
+  --color-bg: #ecf1f7;
+  --color-surface: #ffffff;
+  --color-layer: #f4f8fd;
+  --color-text: #1e293b;
+  --color-text-secondary: #64748b;
+  --color-border: #dbe5f0;
+
+  /* Judicial Blue: brand / functional / soft layers */
+  --color-primary-brand: #1f4b99;
+  --color-primary-brand-hover: #173d80;
+  --color-primary-functional: #2d6dcc;
+  --color-primary-functional-hover: #255cb0;
+  --color-primary-soft: #eaf2ff;
+
+  /* Keep legacy aliases for existing components */
+  --color-primary: var(--color-primary-brand);
+  --color-primary-hover: var(--color-primary-brand-hover);
+  --color-primary-light: var(--color-primary-soft);
+
+  /* Risk system */
+  --color-risk-high: #c53a31;
+  --color-risk-high-soft: #fbe9e8;
+  --color-risk-medium: #cb7a16;
+  --color-risk-medium-soft: #fdf2e3;
+  --color-risk-low: #6c7a90;
+  --color-risk-low-soft: #eef2f7;
+  --color-risk-resolved: #1f8a56;
+  --color-risk-resolved-soft: #e7f6ee;
+
+  /* Domain micro-colors */
+  --domain-clues: #2f5b9f;
+  --domain-clues-soft: #eaf1fc;
+  --domain-evidence: #1c8797;
+  --domain-evidence-soft: #e6f6f8;
+  --domain-docs: #4f5faf;
+  --domain-docs-soft: #eef0fb;
+  --domain-tasks: #c97a1a;
+  --domain-tasks-soft: #fdf3e6;
+  --domain-approval: #bf4a2f;
+  --domain-approval-soft: #fbece8;
+  --domain-archive: #5f6f86;
+  --domain-archive-soft: #edf1f6;
+
+  /* Button hierarchy */
+  --btn-primary-bg: var(--color-primary-brand);
+  --btn-primary-bg-hover: var(--color-primary-brand-hover);
+  --btn-primary-fg: #ffffff;
+  --btn-secondary-bg: #ffffff;
+  --btn-secondary-border: #b8c9df;
+  --btn-secondary-fg: var(--color-primary-functional);
+  --btn-secondary-bg-hover: var(--color-primary-soft);
+  --btn-ghost-bg: #edf2f8;
+  --btn-ghost-fg: #4f6480;
+  --btn-danger-bg: var(--color-risk-high);
+  --btn-danger-fg: #ffffff;
+
+  --color-danger: #ef4444;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+
+  /* ─── Typography: Letter-Spacing (DESIGN.md §3) ─── */
+  --letter-spacing-display: 0.1px;  /* Manrope Display & Headline */
+  --letter-spacing-label: 0.05px;   /* Labels & Badges */
+  --letter-spacing-body: 0;         /* PingFang SC - no adjustment */
+
+  /* ─── Responsive Breakpoints (DESIGN.md §9) ─── */
+  --breakpoint-xs: 320px;           /* Mobile */
+  --breakpoint-sm: 480px;           /* Tablet Small */
+  --breakpoint-md: 768px;           /* Tablet Large */
+  --breakpoint-lg: 1024px;          /* Desktop */
+  --breakpoint-xl: 1440px;          /* Desktop XL */
+  --breakpoint-2xl: 1920px;         /* Desktop 4K */
+}
+
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#app {
+  height: 100%;
+}
+
+::selection {
+  background: rgba(45, 109, 204, 0.15);
+  color: #1e293b;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}

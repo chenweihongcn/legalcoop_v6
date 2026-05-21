@@ -1,0 +1,70 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:17
+    container_name: legalcoop-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: legalcoop
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-legalcoop}
+      POSTGRES_DB: ${DB_NAME:-legalcoop}
+    ports: ["5432:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U legalcoop -d ${DB_NAME:-legalcoop}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:7
+    container_name: legalcoop-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: ["redis-data:/data"]
+  minio:
+    image: minio/minio:latest
+    container_name: legalcoop-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    command: server /data --console-address ":9001"
+    ports: ["9000:9000","9001:9001"]
+    volumes: ["minio-data:/data"]
+  legalcoop-api:
+    image: ghcr.io/example/legalcoop-api:latest
+    container_name: legalcoop-api
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      minio: {condition: service_started}
+    environment:
+      SPRING_PROFILES_ACTIVE: ${APP_ENV:-dev}
+      SERVER_PORT: ${APP_PORT:-8080}
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-legalcoop}
+      DB_USER: ${DB_USER:-legalcoop}
+      DB_PASSWORD: ${DB_PASSWORD:-legalcoop}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      JWT_SECRET: ${JWT_SECRET}  # 必须外部设置，无默认值
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_BUCKET: ${S3_BUCKET:-legalcoop-bucket}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-replace_me}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-replace_me}
+    ports: ["8080:8080"]
+  legalcoop-web:
+    image: ghcr.io/example/legalcoop-web:latest
+    container_name: legalcoop-web
+    restart: unless-stopped
+    depends_on: [legalcoop-api]
+    environment:
+      VITE_API_BASE_URL: http://legalcoop-api:8080
+    ports: ["8081:80"]
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:

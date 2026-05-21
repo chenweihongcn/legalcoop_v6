@@ -1,0 +1,18 @@
+STDOUT:
+ check  |  result   
+--------+-----------
+ V1_RLS | true,true
+(1 row)
+
+   check   |                  result                   
+-----------+-------------------------------------------
+ V2_POLICY | p_tenant_isolation_v3 cmd=ALL has_wc=true
+(1 row)
+
+DO
+DO
+
+
+STDERR (NOTICE messages):
+NOTICE:  V3_INSERT_WITH_BYPASS: OK
+NOTICE:  V4_INSERT_NO_BYPASS: OK (BAD!)

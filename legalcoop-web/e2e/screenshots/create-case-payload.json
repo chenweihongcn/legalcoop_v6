@@ -1,0 +1,69 @@
+{
+  "caseName": "张三等2人与被执行人乙民间借贷纠纷全流程代理案",
+  "clientName": "张三",
+  "stageCode": "INTAKE",
+  "riskLevel": "MEDIUM",
+  "caseType": "exec_full",
+  "principalAmount": "0",
+  "status": "ACTIVE",
+  "intakeSnapshot": "{\"typeCode\":\"exec_full\",\"categoryCode\":\"FULL_PROCESS\",\"formData\":{\"causeOfAction\":\"民间借贷纠纷\"},\"parties\":[{\"type\":\"client\",\"name\":\"张三\",\"idNumber\":\"\",\"address\":\"\",\"serviceAddress\":\"\",\"phone\":\"\",\"email\":\"\",\"emergencyContact\":\"\",\"emergencyPhone\":\"\"},{\"type\":\"applicant\",\"name\":\"申请人甲\",\"idNumber\":\"\",\"address\":\"\",\"serviceAddress\":\"\",\"phone\":\"\",\"email\":\"\"},{\"type\":\"respondent\",\"name\":\"被执行人乙\",\"idNumber\":\"\",\"address\":\"\",\"serviceAddress\":\"\",\"phone\":\"\",\"email\":\"\"}],\"claimItems\":[{\"category\":\"PRINCIPAL\",\"label\":\"借款本金\",\"amountMode\":\"FIXED\",\"amount\":\"\",\"baseAmount\":\"\",\"rateRefType\":\"\",\"rateValue\":\"\",\"startDate\":\"\",\"dueDate\":\"\",\"formulaDesc\":\"\",\"formulaAmount\":\"\",\"note\":\"\"}],\"interestAsOfDate\":\"\",\"lawyers\":[],\"initClues\":[],\"submittedAt\":\"2026-03-24T16:55:13.349Z\"}",
+  "basicInfo": {
+    "causeOfAction": "民间借贷纠纷"
+  },
+  "members": [],
+  "sourceLawyerId": null,
+  "supervisorId": null,
+  "leadLawyerId": null,
+  "assistLawyerIds": [],
+  "subjects": [
+    {
+      "type": "client",
+      "name": "张三",
+      "idNumber": "",
+      "address": "",
+      "serviceAddress": "",
+      "phone": "",
+      "email": "",
+      "emergencyContact": "",
+      "emergencyPhone": ""
+    },
+    {
+      "type": "applicant",
+      "name": "申请人甲",
+      "idNumber": "",
+      "address": "",
+      "serviceAddress": "",
+      "phone": "",
+      "email": ""
+    },
+    {
+      "type": "respondent",
+      "name": "被执行人乙",
+      "idNumber": "",
+      "address": "",
+      "serviceAddress": "",
+      "phone": "",
+      "email": ""
+    }
+  ],
+  "claimItems": [
+    {
+      "category": "PRINCIPAL",
+      "label": "借款本金",
+      "amountMode": "FIXED",
+      "amount": "",
+      "baseAmount": "",
+      "rateRefType": "",
+      "rateValue": "",
+      "startDate": "",
+      "dueDate": "",
+      "formulaDesc": "",
+      "formulaAmount": "",
+      "note": ""
+    }
+  ],
+  "interestAsOfDate": "",
+  "clues": [],
+  "legalBasis": {},
+  "feeAgreement": {}
+}

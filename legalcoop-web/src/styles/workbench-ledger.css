@@ -1,0 +1,50 @@
+.theme-ops-density.theme-workbench-ledger {
+  /* DESIGN.md §8.5 - LegalCoop Case Ledger Theme */
+  --wb-surface: #f9fafb;
+  --wb-rail-surface: #f3f6f8;
+  --wb-content-surface: #ffffff;
+
+  --wb-primary: #0f4c81;
+  --wb-primary-strong: #0a3a65;
+  --wb-primary-soft: rgba(15, 76, 129, 0.08);
+  --wb-primary-gradient: linear-gradient(135deg, #0f4c81 0%, #1b5f99 100%);
+
+  --wb-success: #00875a;
+  --wb-success-soft: rgba(0, 135, 90, 0.12);
+  --wb-warning: #ff8c00;
+  --wb-warning-soft: rgba(255, 140, 0, 0.12);
+  --wb-danger: #de350b;
+  --wb-danger-soft: rgba(222, 53, 11, 0.1);
+  --wb-info: #0065ff;
+  --wb-info-soft: rgba(0, 101, 255, 0.1);
+
+  --wb-text-strong: #101828;
+  --wb-text-body: #344054;
+  --wb-text-muted: #667085;
+
+  --wb-border: #e4e7ec;
+  --wb-border-soft: rgba(228, 231, 236, 0.72);
+  --wb-head-bg: #f2f4f7;
+  --wb-row-hover: #f9fafb;
+  --wb-shadow: var(--shadow-ambient, 0 0 24px rgba(17, 28, 45, 0.04));
+
+  --wb-empty-icon-bg: #eef3f8;
+  --wb-empty-title: #344054;
+  --wb-empty-description: #667085;
+  --wb-print-border: #d0d5dd;
+}
+
+.theme-ops-density.theme-workbench-ledger .wb-ledger-scroll-anchor {
+  scroll-margin-top: 144px;
+}
+
+@media print {
+  .theme-ops-density.theme-workbench-ledger .wb-no-print {
+    display: none !important;
+  }
+
+  .theme-ops-density.theme-workbench-ledger .wb-print-surface {
+    box-shadow: none !important;
+    border-color: var(--wb-print-border, #d0d5dd) !important;
+  }
+}

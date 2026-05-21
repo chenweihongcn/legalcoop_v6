@@ -1,0 +1,8 @@
+case_id,module,test_id,severity,precondition,steps,expected_result
+GEN,Auth,TC-001,High,已登录团队A账号,访问团队B图谱接口,返回404且无资源存在性信息
+CASE_STD_001,Graph,TC-002,High,标准案件已装载,打开图谱并展开一跳,成功显示案件内子图并写审计
+CASE_STD_001,Evidence,TC-003,High,已存在关键回执,上传新回执,自动进入时间线与证据链模板
+CASE_STD_001,Funds,TC-004,High,存在有效收款账户,提交发放申请并写回结果,生成发放记录与客户确认任务
+CASE_REACT_001,Reactivation,TC-005,High,终本盘活计划已生效,触发周期任务,自动生成再查控任务
+PLAT,Support,TC-006,Medium,平台支持账号可用,创建查看会话但不填写reason,请求被拒绝
+PLAT,Template,TC-007,Medium,存在模板新版本,发布后查看历史文书,历史文书保持原快照不漂移

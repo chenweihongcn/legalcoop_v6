@@ -1,0 +1,23 @@
+{
+  "caseId": "CASE_REACT_001",
+  "title": "终本后盘活案件",
+  "stage": "S13_REACTIVATION",
+  "terminationReason": "暂无可供执行财产",
+  "reactivationPlan": {
+    "cycles": [
+      "30d",
+      "60d",
+      "90d"
+    ],
+    "owner": "LAWYER_001"
+  },
+  "newClues": [
+    {
+      "id": "CLUE_001",
+      "type": "股权线索",
+      "score": "A",
+      "evidenceLevel": "E2"
+    }
+  ],
+  "notes": "用于演示终本盘活、恢复执行与再查控路径。"
+}

@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legalcoop-web
+  namespace: legalcoop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: legalcoop-web
+  template:
+    metadata:
+      labels:
+        app: legalcoop-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/example/legalcoop-web:latest
+          ports:
+            - containerPort: 80
+          env:
+            - name: VITE_API_BASE_URL
+              value: "https://api.example.com"

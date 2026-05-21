@@ -1,0 +1,433 @@
+/*
+ * High-Density Operations Theme Tokens
+ * Source of truth: DESIGN.md Section 7
+ */
+
+:root {
+  --ops-surface: #f5f8ff;
+  --ops-surface-container-low: #eaf1ff;
+  --ops-surface-container-lowest: #ffffff;
+  --ops-surface-container-high: #d6e6ff;
+
+  --ops-primary: #0a66ff;
+  --ops-primary-container: #39a7ff;
+  --ops-on-surface: #111c2d;
+  --ops-on-secondary-container: #4f6382;
+  --ops-outline-variant: #c4c5d9;
+
+  --ops-radius-default: 4px;
+  --ops-radius-medium: 6px;
+
+  --ops-space-2: 8px;
+  --ops-space-3: 12px;
+  --ops-space-4: 16px;
+
+  --ops-control-height-dense: 32px;
+  --ops-control-height-default: 36px;
+  --ops-row-height-dense: 36px;
+  --ops-row-height-default: 40px;
+
+  --ops-ghost-border: rgba(196, 197, 217, 0.15);
+  --ops-ambient-shadow: 0 0 24px rgba(17, 28, 45, 0.04);
+  --ops-primary-gradient: linear-gradient(135deg, #0a66ff 0%, #39a7ff 100%);
+
+  /* Multi-Layer Composite Shadows (DESIGN.md §4, Advanced) */
+  --ops-shadow-composite: 0 0 8px rgba(10, 85, 255, 0.02), 0 0 24px rgba(10, 85, 255, 0.04), 0 4px 8px rgba(10, 85, 255, 0.06);
+  --ops-shadow-layer-1: 0 0 8px rgba(10, 85, 255, 0.02);
+  --ops-shadow-layer-2: 0 0 24px rgba(10, 85, 255, 0.04);
+  --ops-shadow-layer-3: 0 4px 8px rgba(10, 85, 255, 0.06);
+
+  /* Typography: Letter-Spacing (DESIGN.md §3) */
+  --ops-letter-spacing-display: 0.1px;
+  --ops-letter-spacing-label: 0.05px;
+  --ops-letter-spacing-body: 0;
+
+  /* Responsive Breakpoints (DESIGN.md §9) */
+  --ops-breakpoint-xs: 320px;
+  --ops-breakpoint-sm: 480px;
+  --ops-breakpoint-md: 768px;
+  --ops-breakpoint-lg: 1024px;
+  --ops-breakpoint-xl: 1440px;
+  --ops-breakpoint-2xl: 1920px;
+}
+
+/* Scope class for enterprise dense pages */
+.theme-ops-density {
+  --surface: var(--ops-surface);
+  --surface-container-low: var(--ops-surface-container-low);
+  --surface-container-lowest: var(--ops-surface-container-lowest);
+  --surface-container-high: var(--ops-surface-container-high);
+
+  --primary: var(--ops-primary);
+  --primary-container: var(--ops-primary-container);
+  --on-surface: var(--ops-on-surface);
+  --text-primary: var(--ops-on-surface);
+  --text-secondary: var(--ops-on-secondary-container);
+
+  --radius-default: var(--ops-radius-default);
+  --radius-medium: var(--ops-radius-medium);
+
+  --control-height-dense: var(--ops-control-height-dense);
+  --control-height-default: var(--ops-control-height-default);
+  --row-height-dense: var(--ops-row-height-dense);
+  --row-height-default: var(--ops-row-height-default);
+
+  --border-default: var(--ops-ghost-border);
+  --shadow-ambient: var(--ops-ambient-shadow);
+  --button-primary-bg: var(--ops-primary-gradient);
+}
+
+/* Optional utility classes for quick adoption */
+.theme-ops-density .ops-btn-primary {
+  background: var(--button-primary-bg);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-default);
+  min-height: var(--control-height-default);
+}
+
+.theme-ops-density .ops-btn-secondary {
+  background: var(--surface-container-lowest);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  min-height: var(--control-height-default);
+}
+
+.theme-ops-density .ops-input {
+  min-height: var(--control-height-default);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  background: var(--surface-container-lowest);
+  color: var(--text-primary);
+}
+
+.theme-ops-density .ops-input:focus {
+  outline: none;
+  border: 2px solid var(--primary);
+}
+
+.theme-ops-density .ops-table-row--dense {
+  min-height: var(--row-height-dense);
+}
+
+/* ─── Enhanced Floating Elements with Composite Shadows (DESIGN.md §4) ─── */
+.theme-ops-density .ops-modal,
+.theme-ops-density .ops-card-elevated,
+.theme-ops-density .ops-dropdown {
+  box-shadow: var(--ops-shadow-composite);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+ * Public Page Theme — DESIGN.md §2 "Tonal Authority" palette
+ * Applied to Landing, FindTeam, Login pages
+ * ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Surface Hierarchy (DESIGN.md §2) */
+  --pub-surface: #f9f9ff;
+  --pub-surface-container-low: #f0f3ff;
+  --pub-surface-container-lowest: #ffffff;
+  --pub-surface-container-high: #dfe8ff;
+
+  /* Primary — Professional Blue (DESIGN.md §2) */
+  --pub-primary: #0037d0;
+  --pub-primary-container: #1b4dff;
+  --pub-primary-gradient: linear-gradient(135deg, #0037d0 0%, #1b4dff 100%);
+  --pub-on-primary: #ffffff;
+  --pub-on-primary-fixed-variant: #0032c3;
+
+  /* Text */
+  --pub-on-surface: #111c2d;
+  --pub-text-secondary: #586579;
+  --pub-text-muted: #8592a6;
+
+  /* Borders & Shadows (DESIGN.md §4) */
+  --pub-ghost-border: rgba(196, 197, 217, 0.15);
+  --pub-outline-variant: #c4c5d9;
+  --pub-ambient-shadow: 0 0 24px rgba(17, 28, 45, 0.04);
+  --pub-shadow-composite:
+    0 0 8px rgba(0, 55, 208, 0.02),
+    0 0 24px rgba(0, 55, 208, 0.04),
+    0 4px 8px rgba(0, 55, 208, 0.06);
+
+  /* Radius (DESIGN.md §5) */
+  --pub-radius-default: 4px;
+  --pub-radius-medium: 6px;
+
+  /* Typography (DESIGN.md §3) */
+  --pub-font-display: 'Manrope', sans-serif;
+  --pub-font-body: 'PingFang SC', -apple-system, 'Helvetica Neue', sans-serif;
+  --pub-letter-spacing-display: 0.1px;
+  --pub-letter-spacing-label: 0.05px;
+
+  /* Status */
+  --pub-success: #15803d;
+  --pub-error: #c51d13;
+  --pub-warning: #f59e0b;
+}
+
+/* Scope class for public pages */
+.theme-public-page {
+  --surface: var(--pub-surface);
+  --surface-container-low: var(--pub-surface-container-low);
+  --surface-container-lowest: var(--pub-surface-container-lowest);
+  --surface-container-high: var(--pub-surface-container-high);
+
+  --primary: var(--pub-primary);
+  --primary-container: var(--pub-primary-container);
+  --on-surface: var(--pub-on-surface);
+  --text-primary: var(--pub-on-surface);
+  --text-secondary: var(--pub-text-secondary);
+  --text-muted: var(--pub-text-muted);
+
+  --radius-default: var(--pub-radius-default);
+  --radius-medium: var(--pub-radius-medium);
+
+  --border-default: var(--pub-ghost-border);
+  --shadow-ambient: var(--pub-ambient-shadow);
+  --shadow-composite: var(--pub-shadow-composite);
+  --button-primary-bg: var(--pub-primary-gradient);
+
+  font-family: var(--pub-font-body);
+  color: var(--pub-on-surface);
+}
+
+/* ─── Typography: Apply Letter-Spacing (DESIGN.md §3) ─── */
+.theme-ops-density .ops-display,
+.theme-ops-density .ops-headline,
+.theme-ops-density [class*="display-"],
+.theme-ops-density h1,
+.theme-ops-density h2,
+.theme-ops-density h3 {
+  letter-spacing: var(--ops-letter-spacing-display);
+}
+
+.theme-ops-density .ops-label,
+.theme-ops-density [class*="label-"],
+.theme-ops-density .ops-badge,
+.theme-ops-density .ops-tag,
+.theme-ops-density .ops-status-chip {
+  letter-spacing: var(--ops-letter-spacing-label);
+}
+
+/* ─── Responsive Adaptive Styles (DESIGN.md §9) ─── */
+
+/* Tablet Large (md) and above: standard Command Deck layout */
+@media (min-width: 768px) {
+  .theme-ops-density {
+    --layout-rail-width: 224px;
+    --layout-main-gutter: 12px;
+  }
+  .theme-ops-density .ops-rail {
+    width: var(--layout-rail-width);
+    position: sticky;
+  }
+}
+
+/* Desktop XL (xl) and above: auxiliary pane support */
+@media (min-width: 1440px) {
+  .theme-ops-density {
+    --layout-auxiliary-width: 320px;
+  }
+}
+
+/* Mobile/Tablet Small (xs/sm): KPI collapsing & filter stacking */
+@media (max-width: 767px) {
+  .theme-ops-density .ops-kpi-strip {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--ops-space-3);
+  }
+  .theme-ops-density .ops-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ops-space-2);
+  }
+  .theme-ops-density .ops-table {
+    font-size: 0.875rem;
+  }
+  .theme-ops-density [class*="display-"] {
+    font-size: 1.75rem;
+  }
+}
+
+/* Tablet Large (md): two-row filter layout */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .theme-ops-density .ops-filter-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: var(--ops-space-3);
+  }
+}
+
+/* Desktop (lg) and above: full width single-row layout */
+@media (min-width: 1024px) {
+  .theme-ops-density .ops-filter-bar {
+    display: flex;
+    flex-direction: row;
+    gap: var(--ops-space-3);
+  }
+  .theme-ops-density [class*="display-"] {
+    font-size: 2.75rem;
+  }
+}
+
+/* Touch safety: ensure minimum 48px touch targets on mobile/tablet */
+@media (max-width: 1023px) {
+  .theme-ops-density button,
+  .theme-ops-density [role="button"],
+  .theme-ops-density input[type="checkbox"],
+  .theme-ops-density input[type="radio"],
+  .theme-ops-density .ops-btn-primary,
+  .theme-ops-density .ops-btn-secondary {
+    min-height: 48px;
+    min-width: 48px;
+  }
+}
+
+/* ─── Component-Specific Responsive Rules ─── */
+
+/* KPI Row: Collapse to stack on mobile/tablet */
+.theme-ops-density .kpi-row {
+  display: grid;
+  gap: var(--ops-space-3);
+}
+
+@media (max-width: 767px) {
+  .theme-ops-density .kpi-row {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .theme-ops-density .kpi-row {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .theme-ops-density .kpi-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Table: Responsive scrolling & sizing */
+.theme-ops-density .case-tbl,
+.theme-ops-density .task-tbl,
+.theme-ops-density .user-tbl,
+.theme-ops-density [class*="-tbl"] {
+  font-size: 0.875rem;
+}
+
+@media (max-width: 767px) {
+  .theme-ops-density .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .theme-ops-density [class*="-tbl"] th,
+  .theme-ops-density [class*="-tbl"] td {
+    padding: 8px 4px;
+    font-size: 0.75rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .theme-ops-density [class*="-tbl"] th,
+  .theme-ops-density [class*="-tbl"] td {
+    padding: var(--ops-space-2) var(--ops-space-3);
+  }
+}
+
+/* Filter Bar: Responsive stacking */
+.theme-ops-density .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ops-space-2);
+  margin-bottom: var(--ops-space-3);
+}
+
+@media (max-width: 767px) {
+  .theme-ops-density .filter-bar {
+    flex-direction: column;
+    gap: var(--ops-space-2);
+  }
+  .theme-ops-density .search-box {
+    width: 100%;
+  }
+  .theme-ops-density .stage-tabs {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--ops-space-2);
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .theme-ops-density .filter-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--ops-space-3);
+  }
+}
+
+@media (min-width: 1024px) {
+  .theme-ops-density .filter-bar {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+
+/* Modal Dialog: Responsive sizing */
+.theme-ops-density .modal,
+.theme-ops-density [role="dialog"],
+.theme-ops-density .ops-modal,
+.theme-ops-density .dialog-overlay {
+  box-shadow: var(--ops-shadow-composite);
+}
+
+@media (max-width: 479px) {
+  .theme-ops-density .modal,
+  .theme-ops-density [role="dialog"],
+  .theme-ops-density .ops-modal {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    min-height: 100vh;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 767px) {
+  .theme-ops-density .modal,
+  .theme-ops-density [role="dialog"],
+  .theme-ops-density .ops-modal {
+    width: calc(100% - 24px) !important;
+    max-width: none !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .theme-ops-density .modal,
+  .theme-ops-density [role="dialog"],
+  .theme-ops-density .ops-modal {
+    max-width: 480px !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .theme-ops-density .modal,
+  .theme-ops-density [role="dialog"],
+  .theme-ops-density .ops-modal {
+    max-width: 640px !important;
+  }
+}
+
+@media (min-width: 1440px) {
+  .theme-ops-density .modal,
+  .theme-ops-density [role="dialog"],
+  .theme-ops-density .ops-modal {
+    max-width: 720px !important;
+  }
+}

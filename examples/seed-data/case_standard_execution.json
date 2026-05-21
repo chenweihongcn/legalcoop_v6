@@ -1,0 +1,43 @@
+{
+  "caseId": "CASE_STD_001",
+  "title": "标准执行案件-房产+账户",
+  "stage": "S04_CONTROL_MEASURES",
+  "subjects": [
+    {
+      "id": "SUBJ_D_001",
+      "name": "张三",
+      "role": "被执行人"
+    },
+    {
+      "id": "SUBJ_C_001",
+      "name": "某制造公司",
+      "role": "申请执行人"
+    }
+  ],
+  "assets": [
+    {
+      "id": "AST_HOUSE_001",
+      "type": "房产",
+      "status": "CONTROLLED",
+      "valueEstimate": 3200000
+    },
+    {
+      "id": "AST_BANK_001",
+      "type": "银行账户",
+      "status": "DISCOVERED",
+      "valueEstimate": 180000
+    }
+  ],
+  "deadlines": [
+    {
+      "code": "SEAL_RENEW_001",
+      "dueAt": "2026-04-20",
+      "severity": "critical"
+    }
+  ],
+  "funds": {
+    "expected": 180000,
+    "received": 0
+  },
+  "notes": "用于演示标准执行主链。"
+}

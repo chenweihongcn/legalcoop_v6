@@ -1,0 +1,18 @@
+{
+  "name": "legalcoop-e2e-tests",
+  "version": "1.0.0",
+  "description": "Playwright E2E tests for LegalCoop",
+  "type": "module",
+  "scripts": {
+    "test": "node test-legalcoop-e2e.mjs",
+    "test:headed": "HEADED=1 node test-legalcoop-e2e.mjs",
+    "test:report": "node -e \"const fs=require('fs'); const files=fs.readdirSync('./test-reports').filter(f=>f.endsWith('.html')).sort().reverse(); console.log(files[0] ? files[0] : 'No reports found');\""
+  },
+  "dependencies": {
+    "playwright": "^1.40.0"
+  },
+  "devDependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,10 @@
+#!/bin/bash
+echo "=== JWT in PM2 dump ==="
+grep JWT /root/.pm2/dump.pm2 2>/dev/null || echo "Not found"
+echo "=== JWT in env ==="
+grep JWT /etc/environment 2>/dev/null || echo "Not found"
+echo "=== JWT in bashrc ==="
+grep JWT /root/.bashrc 2>/dev/null || echo "Not found"  
+echo "=== JWT in any opt files ==="
+grep -r JWT_SECRET /opt/legalcoop/ --include='*.env' --include='*.json' --include='*.sh' --include='*.conf' 2>/dev/null | head -5 || echo "Not found"
+echo "=== DONE ==="

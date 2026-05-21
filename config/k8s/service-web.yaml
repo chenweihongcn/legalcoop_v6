@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: legalcoop-web
+  namespace: legalcoop
+spec:
+  selector:
+    app: legalcoop-web
+  ports:
+    - port: 80
+      targetPort: 80

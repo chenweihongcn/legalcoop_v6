@@ -1,0 +1,30 @@
+# Dev profile overrides
+# Flyway runs as superuser 'legalcoop' (can CREATE TABLE, ALTER, RLS)
+# Runtime SQL runs as 'lc_app' (non-superuser, RLS-enforced)
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/legalcoop
+    username: lc_app
+    password: lc_app_dev
+  flyway:
+    user: legalcoop
+    password: legalcoop
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+logging:
+  level:
+    com.legalcoop: DEBUG
+    org.springframework.web: DEBUG
+
+legalcoop:
+  jwt:
+    secret: dev-secret-key-for-local-development-only-must-be-at-least-256-bits-long!!
+  s3:
+    endpoint: http://localhost:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket: legalcoop-bucket
+    region: us-east-1

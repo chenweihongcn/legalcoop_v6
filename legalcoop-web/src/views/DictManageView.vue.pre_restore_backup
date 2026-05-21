@@ -1,0 +1,3275 @@
+﻿<template>
+<div class="dict-manage theme-ops-density">
+  <!-- 鈺愨晲鈺?椤堕儴鏍囬 鈺愨晲鈺?-->
+  <header class="dm-header">
+    <div class="dm-title-row">
+      <h1>馃摉 瀛楀吀浣撶郴</h1>
+      <span class="dm-subtitle">绯荤粺瀵逛笟鍔′笘鐣岀殑缁熶竴鍛藉悕路鍒嗙被路绾︽潫路鍙绠楄〃杈惧熀纭€璇█灞</span>
+    </div>
+    <div class="dm-stats-bar" v-if="overview">
+      <div class="dm-stat" v-for="tab in DICT_PANEL_TABS" :key="tab.key">
+        <span class="dm-stat-icon">{{ tab.icon }}</span>
+        <span class="dm-stat-label">{{ tab.label }}</span>
+        <span class="dm-stat-num">{{ getOverviewCount(tab.key) }}</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="dm-workbench">
+    <aside class="dm-tree-pane">
+      <div
+        class="dm-tree-all"
+        :class="{ active: selectedTreeRoot === 'ALL' }"
+        role="button"
+        tabindex="0"
+        @click="selectTreeRootAll"
+      >
+        <span class="dm-tree-all-label">鍏ㄩ儴鍒嗙被</span>
+        <span class="dm-tree-count">{{ DICT_PANEL_TABS.length }}</span>
+      </div>
+
+      <div v-for="node in dictTreeNodes" :key="node.key" class="dm-tree-group">
+        <div
+          class="dm-tree-group-header"
+          :class="{ active: selectedTreeRoot === node.key && selectedTreeChildKey === 'ALL' }"
+          role="button"
+          tabindex="0"
+          @click="selectTreeTab(node.key)"
+        >
+          <span class="dm-tree-arrow" @click.stop="toggleTreeTab(node.key)">{{ treeExpandedTabs.has(node.key) ? '鈻?' : '鈻?' }}</span>
+          <span class="dm-tree-icon">{{ node.icon }}</span>
+          <span class="dm-tree-label">{{ node.label }}</span>
+          <span class="dm-tree-count">{{ node.count }}</span>
+        </div>
+
+        <div v-if="treeExpandedTabs.has(node.key)" class="dm-tree-children">
+          <div v-for="child in node.children" :key="`${node.key}-${child.key}`" class="dm-tree-child-wrap">
+            <div
+              class="dm-tree-child"
+              :class="{ active: selectedTreeRoot === node.key && selectedTreeChildKey === child.key }"
+              role="button"
+              tabindex="0"
+              @click="selectTreeChild(node.key, child.key)"
+            >
+              <span class="dm-tree-child-label">{{ child.label }}</span>
+              <span class="dm-tree-child-count">{{ child.count }}</span>
+            </div>
+
+            <div
+              v-if="node.key === 'STAGE' && child.key === 'STAGE_ITEMS' && selectedTreeRoot === 'STAGE'"
+              class="dm-tree-grandchildren"
+            >
+              <div
+                v-for="stageItem in stageTreeItems"
+                :key="`stage-node-${stageItem.code}`"
+                class="dm-tree-grandchild"
+                :class="{ active: isStageTreeItemActive(stageItem.code) }"
+                role="button"
+                tabindex="0"
+                @click="selectStageWorkspace(stageItem.code, 'STAGE_ITEMS')"
+              >
+                <span class="dm-tree-grandchild-label">{{ stageItem.name }}</span>
+                <span :class="['status-badge', String(stageItem.status || 'ENABLED').toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[stageItem.status || 'ENABLED'] }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="dm-main-pane">
+      <div class="dm-main-path">
+        <span class="dm-main-path-label">褰撳墠鐩綍</span>
+        <strong>{{ selectedTreePath }}</strong>
+      </div>
+
+      <div v-if="showRootOverview" class="dm-overview-strip">
+        <div class="dm-overview-card">
+          <div class="dm-detail-kicker">宸ヤ綔鍖烘€昏</div>
+          <h3>{{ currentRootNode?.label }}</h3>
+          <p>{{ currentTreeMetrics.note }}</p>
+        </div>
+        <div class="dm-overview-card dm-overview-card-wide">
+          <div class="dm-detail-kicker">杩涘叆瀛愮被宸ヤ綔鍖</div>
+          <div class="dm-overview-children">
+            <button
+              v-for="child in currentRootChildren"
+              :key="`${selectedTreeRoot}-${child.key}`"
+              class="dm-overview-child"
+              type="button"
+              @click="selectCurrentRootChild(child.key)"
+            >
+              <span class="dm-overview-child-title">{{ child.label }}</span>
+              <span class="dm-overview-child-meta">{{ child.count }} 椤</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dm-main-grid">
+        <div class="dm-content-pane">
+
+  <!-- 鈺愨晲鈺?闃舵瀛楀吀闈㈡澘 鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('STAGE')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>馃幆 闃舵瀛楀吀</h2>
+      <span class="panel-hint">闃舵瀹氫箟妗堜欢鎺ㄨ繘閫昏緫鐨勪富楠ㄦ灦锛岀紪鐮佹姇鍏ヤ娇鐢ㄥ悗涓嶅彲鍙樸€{{ currentStageCode && currentStageName ? `褰撳墠鑱斿姩闃舵锛${currentStageName} (${currentStageCode})` : '鍙湪宸︿晶灞曞紑鍏蜂綋闃舵杩涘叆鑱斿姩宸ヤ綔鍖恒€?' }}</span>
+      <button class="dm-btn dm-btn-primary" @click="openStageForm()">+ 鏂板闃舵</button>
+    </div>
+
+    <div v-if="isTreeChildSelected('ALL', 'STAGE_ITEMS')" class="dm-card-grid">
+      <div
+        v-for="(stage, idx) in stages" :key="stage.code"
+        :class="['dm-stage-card', `status-${String(stage.status || 'ENABLED').toLowerCase()}`, { 'is-selected': isDetailSelected('STAGE', stage.code) }]"
+        @click="selectDetail('STAGE', stage)"
+      >
+        <div class="stage-card-header">
+          <span class="stage-icon">{{ stage.icon }}</span>
+          <span class="stage-order">#{{ idx + 1 }}</span>
+          <span :class="['status-badge', String(stage.status || 'ENABLED').toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[stage.status || 'ENABLED'] }}</span>
+        </div>
+        <h3 class="stage-name">{{ stage.name }}</h3>
+        <p class="stage-code">缂栫爜锛{{ stage.code }}</p>
+        <p class="stage-desc">{{ stage.description }}</p>
+        <div class="stage-meta">
+          <span v-if="stage.isEntryPoint" class="meta-tag entry">鍙帴鍏</span>
+          <span class="meta-tag group">{{ STAGE_GROUP_LABELS[stage.stageGroup] || stage.stageGroup }}</span>
+          <span class="meta-tag stats">缁熻: {{ stage.statisticsGroup }}</span>
+        </div>
+        <div class="stage-templates" v-if="(stage.defaultTaskTemplates || []).length">
+          <span class="tpl-label">浠诲姟妯℃澘:</span>
+          <span class="tpl-code" v-for="t in (stage.defaultTaskTemplates || [])" :key="t">{{ getTaskCodeLabel(t) }}</span>
+        </div>
+        <div class="stage-workbench-stats">
+          <span class="meta-tag">鍑嗗叆浠诲姟 {{ getStageRequiredTaskItems(stage.code).length }}</span>
+          <span class="meta-tag">娴佽浆 {{ getStageTransitionCount(stage.code) }}</span>
+        </div>
+        <div class="stage-required-list" v-if="getStageRequiredTaskItems(stage.code).length">
+          <span class="tpl-label">闇€瀹屾垚锛</span>
+          <span class="stage-required-item" v-for="task in getStageRequiredTaskItems(stage.code).slice(0, 4)" :key="`${stage.code}-${task.code}`">
+            <span class="tpl-code">{{ task.label }}</span>
+            <span class="stage-required-source">{{ task.sourceLabel }}</span>
+          </span>
+          <span class="tpl-code" v-if="getStageRequiredTaskItems(stage.code).length > 4">+{{ getStageRequiredTaskItems(stage.code).length - 4 }}</span>
+        </div>
+        <div class="stage-focus" v-if="stage.battleCenterFocus">
+          <span class="focus-label">浣滄垬閲嶇偣:</span> {{ stage.battleCenterFocus }}
+        </div>
+        <div class="card-actions">
+          <button class="dm-btn-sm" @click.stop="selectStageWorkspace(stage.code, 'STAGE_TASK_TEMPLATE')">杩涘叆闃舵宸ヤ綔鍖</button>
+          <button class="dm-btn-sm" @click.stop="openStageForm(stage)">缂栬緫</button>
+          <button
+            v-if="stage.status === 'ENABLED'" class="dm-btn-sm warn"
+            @click.stop="toggleStageStatus(stage, 'DISABLED')"
+          >鍋滅敤</button>
+          <button
+            v-if="stage.status === 'DISABLED'" class="dm-btn-sm"
+            @click.stop="toggleStageStatus(stage, 'ENABLED')"
+          >鍚敤</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="isTreeChildSelected('ALL', 'STAGE_FIELD_SCHEMA')" class="dm-sub-section">
+      <div class="sub-header">
+        <h3>闃舵涓氬姟瀛楁 Schema锛堟柊瀛楀吀锛</h3>
+        <button class="dm-btn dm-btn-primary" @click="openStageFieldSchemaForm()">+ 鏂板 Schema</button>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th>涓荤姸鎬</th>
+            <th style="width:90px">鐗堟湰</th>
+            <th style="width:90px">瀛楁鏁</th>
+            <th style="width:80px">鏉ユ簮</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, idx) in filteredStageFieldSchemas" :key="`${item.mainStatusCode}-${item.schemaVersion}`" :class="{ disabled: !item.enabled, 'is-selected': isDetailSelected('STAGE_FIELD_SCHEMA', `${item.mainStatusCode}-${item.schemaVersion}`) }" @click="selectDetail('STAGE_FIELD_SCHEMA', item, `${item.mainStatusCode}-${item.schemaVersion}`)">
+            <td>{{ idx + 1 }}</td>
+            <td class="code-cell">{{ getMainStatusLabel(item.mainStatusCode) }}</td>
+            <td>{{ item.schemaVersion }}</td>
+            <td>{{ item.fieldSchemaJson?.fields?.length || 0 }}</td>
+            <td><span :class="['meta-tag', item.builtIn ? 'builtin' : 'custom']">{{ item.builtIn ? '鍐呯疆' : '鑷畾涔?' }}</span></td>
+            <td><span :class="['status-badge', item.enabled ? 'enabled' : 'disabled']">{{ item.enabled ? '鍚敤' : '鍋滅敤' }}</span></td>
+            <td>
+              <button class="dm-btn-sm" @click="openStageFieldSchemaForm(item)">缂栬緫</button>
+              <button
+                v-if="item.enabled" class="dm-btn-sm warn"
+                @click="toggleStageFieldSchemaEnabled(item, false)"
+              >鍋滅敤</button>
+              <button
+                v-else class="dm-btn-sm"
+                @click="toggleStageFieldSchemaEnabled(item, true)"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="isTreeChildSelected('ALL', 'STAGE_TASK_TEMPLATE')" class="dm-sub-section">
+      <div class="sub-header">
+        <h3>闃舵浜嬮」妯℃澘锛堟柊瀛楀吀锛</h3>
+        <button class="dm-btn dm-btn-primary" @click="openStageTaskTemplateForm()">+ 鏂板妯℃澘</button>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th>涓荤姸鎬</th>
+            <th>浠诲姟缂栫爜</th>
+            <th>浠诲姟鍚嶇О</th>
+            <th style="width:80px">绫诲瀷</th>
+            <th style="width:80px">蹇呭仛</th>
+            <th style="width:90px">璐熻矗浜</th>
+            <th style="width:80px">鏉ユ簮</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, idx) in filteredStageTaskTemplates" :key="`${item.mainStatusCode}-${item.taskCode}`" :class="{ disabled: !item.enabled, 'is-selected': isDetailSelected('STAGE_TASK_TEMPLATE', `${item.mainStatusCode}-${item.taskCode}`) }" @click="selectDetail('STAGE_TASK_TEMPLATE', item, `${item.mainStatusCode}-${item.taskCode}`)">
+            <td>{{ idx + 1 }}</td>
+            <td class="code-cell">{{ getMainStatusLabel(item.mainStatusCode) }}</td>
+            <td class="code-cell">{{ getTaskCodeLabel(item.taskCode) }}</td>
+            <td><strong>{{ item.taskName }}</strong></td>
+            <td>{{ getTaskTypeLabel(item.taskType) }}</td>
+            <td>{{ item.requiredFlag ? '鏄?' : '鍚?' }}</td>
+            <td>{{ getTaskOwnerRoleLabel(item.ownerRoleCode) }}</td>
+            <td><span :class="['meta-tag', item.builtIn ? 'builtin' : 'custom']">{{ item.builtIn ? '鍐呯疆' : '鑷畾涔?' }}</span></td>
+            <td><span :class="['status-badge', item.enabled ? 'enabled' : 'disabled']">{{ item.enabled ? '鍚敤' : '鍋滅敤' }}</span></td>
+            <td>
+              <button class="dm-btn-sm" @click="openStageTaskTemplateForm(item)">缂栬緫</button>
+              <button
+                v-if="item.enabled" class="dm-btn-sm warn"
+                @click="toggleStageTaskTemplateEnabled(item, false)"
+              >鍋滅敤</button>
+              <button
+                v-else class="dm-btn-sm"
+                @click="toggleStageTaskTemplateEnabled(item, true)"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="isTreeChildSelected('ALL', 'DICT_IO')" class="dm-sub-section io-section">
+      <div class="sub-header">
+        <h3>瀛楀吀瀵煎叆瀵煎嚭锛堝惈纭浠ょ墝锛</h3>
+      </div>
+
+      <div class="io-row">
+        <label><input type="checkbox" value="MAIN_STATUS" v-model="dictIoForm.dictTypes" /> 涓荤姸鎬佷笌浠诲姟鏋氫妇</label>
+        <label><input type="checkbox" value="STAGE_FIELD_SCHEMA" v-model="dictIoForm.dictTypes" /> 闃舵瀛楁 Schema</label>
+        <label><input type="checkbox" value="STAGE_TASK_TEMPLATE" v-model="dictIoForm.dictTypes" /> 闃舵浜嬮」妯℃澘</label>
+        <label><input type="checkbox" value="TRANSITION_RULE" v-model="dictIoForm.dictTypes" /> 娴佽浆瑙勫垯</label>
+      </div>
+
+      <div class="io-actions">
+        <button class="dm-btn dm-btn-primary" @click="handleExportDicts">瀵煎嚭</button>
+        <button class="dm-btn" @click="downloadPayloadFile" :disabled="!dictIoForm.payloadRaw.trim()">涓嬭浇 JSON</button>
+        <button class="dm-btn" @click="triggerPayloadFileSelect">瀵煎叆 JSON 鏂囦欢</button>
+        <button class="dm-btn" @click="handleValidateImport">鏍￠獙骞剁敓鎴愮‘璁や护鐗</button>
+        <button class="dm-btn" @click="handleCommitImport">鎻愪氦瀵煎叆</button>
+      </div>
+      <input
+        ref="payloadFileInputRef"
+        type="file"
+        accept="application/json,.json"
+        style="display: none"
+        @change="handlePayloadFileSelected"
+      />
+
+      <div class="io-meta" v-if="dictIoResult.fileHash || dictIoResult.confirmToken || dictIoResult.importBatchId">
+        <div v-if="dictIoResult.fileHash">鏂囦欢鍝堝笇: <span class="code-cell">{{ dictIoResult.fileHash }}</span></div>
+        <div v-if="dictIoResult.confirmToken">纭浠ょ墝: <span class="code-cell">{{ dictIoResult.confirmToken }}</span></div>
+        <div v-if="dictIoResult.confirmTokenExpiresAt">浠ょ墝杩囨湡: {{ dictIoResult.confirmTokenExpiresAt }}</div>
+        <div v-if="dictIoResult.importBatchId">瀵煎叆鎵规: <span class="code-cell">{{ dictIoResult.importBatchId }}</span></div>
+        <div v-if="dictIoResult.importBatchStatus">
+          ???????:
+          <span :class="['status-badge', dictIoResult.importBatchStatusClass]">{{ dictIoResult.importBatchStatus }}</span>
+        </div>
+        <div v-if="dictIoResult.validatedPayloadHash">宸叉牎楠屽揩鐓у搱甯? <span class="code-cell">{{ dictIoResult.validatedPayloadHash }}</span></div>
+        <div v-if="dictIoResult.currentPayloadHash">褰撳墠 payload 鍝堝笇: <span class="code-cell">{{ dictIoResult.currentPayloadHash }}</span></div>
+        <div v-if="dictIoPayloadHashMatched !== null">
+          涓€鑷存€? <span :class="['status-badge', dictIoPayloadHashMatched ? 'enabled' : 'disabled']">{{ dictIoPayloadHashMatched ? '涓€鑷?' : '涓嶄竴鑷?' }}</span>
+        </div>
+      </div>
+
+      <label class="io-label">瀵煎嚭/瀵煎叆鏁版嵁鍖?JSON</label>
+      <textarea v-model="dictIoForm.payloadRaw" rows="10" class="io-textarea" placeholder="瀵煎嚭鍚庤嚜鍔ㄥ～鍏咃紝鎴栫矘璐村鍏?JSON"></textarea>
+
+      <div class="io-row">
+        <select v-model="dictIoForm.mode">
+          <option value="ADD_ONLY">浠呮柊澧烇紙ADD_ONLY锛</option>
+          <option value="UPSERT_SAFE">瀹夊叏鍚堝苟锛圲PSERT_SAFE锛</option>
+          <option value="FORCE_BASELINE">寮哄埗鍩虹嚎锛團ORCE_BASELINE锛</option>
+        </select>
+        <input v-model="dictIoForm.confirmToken" placeholder="confirmToken锛堜篃鍙嚜鍔ㄥ甫鍏ワ級" />
+      </div>
+
+      <div class="io-row">
+        <input v-model="dictIoForm.batchId" placeholder="瀵煎叆鎵规 ID锛堢敤浜庢煡璇級" />
+        <button class="dm-btn" @click="handleQueryImportBatch">鏌ヨ鎵规</button>
+      </div>
+
+      <div class="io-error-summary" v-if="dictIoErrorSummary.length">
+        <span class="io-error-title">閿欒姹囨€?</span>
+        <span class="io-error-tag" v-for="item in dictIoErrorSummary" :key="item.errorCode">
+          {{ item.errorCode }} 脳 {{ item.count }}
+        </span>
+      </div>
+
+      <div class="io-row" v-if="dictIoErrorItems.length">
+        <label><input type="checkbox" v-model="dictIoForm.showErrorsOnly" /> 浠呮樉绀洪敊璇褰</label>
+        <select v-model="dictIoForm.errorCodeFilter">
+          <option value="">鍏ㄩ儴閿欒鐮</option>
+          <option v-for="item in dictIoErrorSummary" :key="`filter-${item.errorCode}`" :value="item.errorCode">{{ item.errorCode }}</option>
+        </select>
+        <button class="dm-btn" @click="copyFilteredErrorsJson">澶嶅埗閿欒 JSON</button>
+      </div>
+
+      <div class="io-error-list" v-if="dictIoForm.showErrorsOnly && dictIoFilteredErrorItems.length">
+        <div class="io-error-item" v-for="(err, idx) in dictIoFilteredErrorItems" :key="`${idx}-${err.errorCode}`">
+          <div>
+            <span class="io-error-tag">{{ err.errorCode || '鏈煡閿欒' }}</span>
+            <span class="code-cell">{{ err.recordPath || '$' }}</span>
+          </div>
+          <div class="io-error-msg">{{ err.message || '鏈煡閿欒淇℃伅' }}</div>
+          <div class="io-error-suggestion" v-if="err.suggestion">寤鸿: {{ err.suggestion }}</div>
+        </div>
+      </div>
+
+      <label class="io-label">缁撴灉</label>
+      <textarea :value="dictIoResult.resultRaw" rows="8" class="io-textarea" readonly></textarea>
+    </div>
+
+    <div v-if="stageFieldSchemaFormVisible" class="dm-modal-overlay" @click.self="stageFieldSchemaFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingStageFieldSchema ? '缂栬緫 Schema' : '鏂板 Schema' }}</h3>
+        <div class="dm-form">
+          <label>涓荤姸鎬</label>
+          <select v-model="stageFieldSchemaForm.mainStatusCode" :disabled="!!editingStageFieldSchema">
+            <option v-for="item in mainStatusOptions" :key="item.code" :value="item.code">{{ item.name }} ({{ item.code }})</option>
+          </select>
+
+          <label>鐗堟湰</label>
+          <input type="number" min="1" v-model.number="stageFieldSchemaForm.schemaVersion" :disabled="!!editingStageFieldSchema" />
+
+          <label>瀛楁 Schema JSON</label>
+          <textarea v-model="stageFieldSchemaForm.fieldSchemaJsonRaw" rows="8" placeholder="{ &quot;fields&quot;: [] }"></textarea>
+
+          <label><input type="checkbox" v-model="stageFieldSchemaForm.enabled" /> 鍚敤</label>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="stageFieldSchemaFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveStageFieldSchema">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="stageTaskTemplateFormVisible" class="dm-modal-overlay" @click.self="stageTaskTemplateFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingStageTaskTemplate ? '缂栬緫浜嬮」妯℃澘' : '鏂板浜嬮」妯℃澘' }}</h3>
+        <div class="dm-form">
+          <label>涓荤姸鎬</label>
+          <select v-model="stageTaskTemplateForm.mainStatusCode" :disabled="!!editingStageTaskTemplate">
+            <option v-for="item in mainStatusOptions" :key="item.code" :value="item.code">{{ item.name }} ({{ item.code }})</option>
+          </select>
+
+          <label>浠诲姟缂栫爜</label>
+          <input v-model="stageTaskTemplateForm.taskCode" :disabled="!!editingStageTaskTemplate" />
+
+          <label>浠诲姟鍚嶇О</label>
+          <input v-model="stageTaskTemplateForm.taskName" />
+
+          <label>浠诲姟绫诲瀷</label>
+          <select v-model="stageTaskTemplateForm.taskType">
+            <option v-for="typeCode in taskTypeOptions" :key="typeCode" :value="typeCode">{{ getTaskTypeLabel(typeCode) }}</option>
+          </select>
+
+          <label>浠诲姟鍒嗙被</label>
+          <input v-model="stageTaskTemplateForm.taskCategory" placeholder="??????????ENERAL??" />
+
+          <label>璐熻矗浜鸿鑹</label>
+          <select v-model="stageTaskTemplateForm.ownerRoleCode">
+            <option v-for="roleCode in taskOwnerRoleOptions" :key="roleCode" :value="roleCode">{{ getTaskOwnerRoleLabel(roleCode) }}</option>
+          </select>
+
+          <label>鎺掑簭</label>
+          <input type="number" min="0" v-model.number="stageTaskTemplateForm.sortNo" />
+
+          <label>榛樿鎴澶╂暟 (鍙┖)</label>
+          <input type="number" min="0" v-model.number="stageTaskTemplateForm.defaultDueDays" />
+
+          <label>瀛楁閰嶇疆 JSON (鍙┖)</label>
+          <textarea v-model="stageTaskTemplateForm.fieldSchemaJsonRaw" rows="5" placeholder="{}"></textarea>
+
+          <label><input type="checkbox" v-model="stageTaskTemplateForm.requiredFlag" /> 蹇呭仛浜嬮」</label>
+          <label><input type="checkbox" v-model="stageTaskTemplateForm.enabled" /> 鍚敤</label>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="stageTaskTemplateFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveStageTaskTemplate">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 闃舵缂栬緫寮圭獥 -->
+    <div v-if="stageFormVisible" class="dm-modal-overlay" @click.self="stageFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingStage ? '缂栬緫闃舵' : '鏂板闃舵' }}</h3>
+        <div class="dm-form">
+          <label>缂栫爜 <span class="hint" v-if="editingStage">(涓嶅彲淇敼)</span></label>
+          <input v-model="stageForm.code" :disabled="!!editingStage" placeholder="濡?STAGE_CODE" />
+
+          <label>鍚嶇О</label>
+          <input v-model="stageForm.name" placeholder="闃舵鍚嶇О" />
+
+          <label>鍥炬爣 (emoji)</label>
+          <input v-model="stageForm.icon" placeholder="馃敼" />
+
+          <label>涓氬姟瀹氫箟</label>
+          <textarea v-model="stageForm.description" rows="2" placeholder="???????????????"></textarea>
+
+          <label>闃舵鏃</label>
+          <select v-model="stageForm.stageGroup">
+            <option v-for="(lbl, key) in STAGE_GROUP_LABELS" :key="key" :value="key">{{ lbl }}</option>
+          </select>
+
+          <label>
+            <input type="checkbox" v-model="stageForm.isEntryPoint" /> ???????????
+          </label>
+
+          <label>浣滄垬涓績閲嶇偣鎻愮ず</label>
+          <input v-model="stageForm.battleCenterFocus" placeholder="???????????????????" />
+
+          <label>缁熻褰掑睘</label>
+          <input v-model="stageForm.statisticsGroup" placeholder="?????/???/???/?????" />
+
+          <label>榛樿浠诲姟妯℃澘 (閫楀彿鍒嗛殧)</label>
+          <input v-model="stageForm.taskTemplatesRaw" placeholder="TASK_CODE_1, TASK_CODE_2" />
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="stageFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveStage">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 鈺愨晲鈺?妗堜欢鐘舵€佸瓧鍏搁潰鏉?鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('CASE_STATUS')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>馃Л 妗堜欢鐘舵€佸瓧鍏</h2>
+      <span class="panel-hint">鍥㈤槦鍐呴儴鎵垮姙鐘舵€侊紙涓庢浠堕樁娈垫浜ゅ苟琛岋級</span>
+      <button class="dm-btn dm-btn-primary" @click="openCaseStatusForm()">+ 鏂板鐘舵€侀」</button>
+    </div>
+
+    <div class="dm-sub-section" v-for="group in filteredCaseStatusGroups" :key="group.dictType">
+      <div class="sub-header">
+        <h3>{{ CASE_STATUS_DICT_TYPE_LABELS[group.dictType] }}</h3>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th>缂栫爜</th>
+            <th>鍚嶇О</th>
+            <th>鏄犲皠</th>
+            <th>璇存槑</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, idx) in group.items" :key="`${group.dictType}-${item.code}`" :class="{ disabled: item.status !== 'ENABLED', 'is-selected': isDetailSelected('CASE_STATUS', item.code) }" @click="selectDetail('CASE_STATUS', item)">
+            <td>{{ idx + 1 }}</td>
+            <td class="code-cell">{{ item.code }}</td>
+            <td><strong>{{ item.name }}</strong></td>
+            <td>{{ getCaseStatusMappingLabel(item.mappingCode) }}</td>
+            <td class="desc-cell">{{ item.description || '鈥?' }}</td>
+            <td>
+              <span :class="['status-badge', item.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] }}</span>
+            </td>
+            <td>
+              <button class="dm-btn-sm" @click="openCaseStatusForm(item)">缂栬緫</button>
+              <button
+                v-if="item.status === 'ENABLED'" class="dm-btn-sm warn"
+                @click="toggleCaseStatusItem(item, 'DISABLED')"
+              >鍋滅敤</button>
+              <button
+                v-if="item.status === 'DISABLED'" class="dm-btn-sm"
+                @click="toggleCaseStatusItem(item, 'ENABLED')"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="caseStatusFormVisible" class="dm-modal-overlay" @click.self="caseStatusFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingCaseStatus ? '缂栬緫鐘舵€佸瓧鍏搁」' : '鏂板鐘舵€佸瓧鍏搁」' }}</h3>
+        <div class="dm-form">
+          <label>瀛楀吀绫诲瀷</label>
+          <select v-model="caseStatusForm.dictType" :disabled="true">
+            <option value="TEAM_CASE_STATUS">{{ CASE_STATUS_DICT_TYPE_LABELS.TEAM_CASE_STATUS }}</option>
+          </select>
+          <label>缂栫爜 <span class="hint" v-if="editingCaseStatus">(涓嶅彲淇敼)</span></label>
+          <input v-model="caseStatusForm.code" :disabled="!!editingCaseStatus" />
+          <label>鍚嶇О</label>
+          <input v-model="caseStatusForm.name" />
+          <label>鏄犲皠缂栫爜锛堢敤浜庝竴涓€瀵瑰簲鎴栨淳鐢燂級</label>
+          <input v-model="caseStatusForm.mappingCode" placeholder="濡?PRE_EXECUTION" />
+          <label>璇存槑</label>
+          <textarea v-model="caseStatusForm.description" rows="2"></textarea>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="caseStatusFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveCaseStatusItem">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 鈺愨晲鈺?浜嬮」瀛楀吀闈㈡澘 鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('MATTER')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>馃搵 浜嬮」瀛楀吀</h2>
+      <span class="panel-hint">涓讳簨椤瑰畾涔夊彲濮旀墭鐨勪笓椤逛笟鍔″崟鍏冿紝闄勫睘浜嬮」瀹氫箟鍙惌閰嶇殑杈呭姪鍔ㄤ綔</span>
+    </div>
+
+    <!-- 涓讳簨椤?-->
+    <div v-if="isTreeChildSelected('ALL', 'MAIN_MATTER')" class="dm-sub-section">
+      <div class="sub-header">
+        <h3>涓讳簨椤</h3>
+        <button class="dm-btn dm-btn-primary" @click="openMainMatterForm()">+ 鏂板涓讳簨椤</button>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th style="width:48px">鍥炬爣</th>
+            <th>缂栫爜</th>
+            <th>鍚嶇О</th>
+            <th>鍒嗙粍</th>
+            <th>閫傜敤妗堝瀷</th>
+            <th>璇存槑</th>
+            <th>鎺ㄨ崘闄勫睘</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(m, idx) in filteredMainMatters" :key="m.code" :class="{ disabled: m.status !== 'ENABLED', 'is-selected': isDetailSelected('MAIN_MATTER', m.code) }" @click="selectDetail('MAIN_MATTER', m)">
+            <td>{{ idx + 1 }}</td>
+            <td>{{ m.icon }}</td>
+            <td class="code-cell">{{ m.code }}</td>
+            <td><strong>{{ m.name }}</strong></td>
+            <td><span class="group-badge">{{ m.groupLabel }}</span></td>
+            <td>
+              <span class="meta-tag" v-if="!m.applicableCaseTypes || m.applicableCaseTypes.includes('*')">鍏ㄩ儴</span>
+              <span class="meta-tag" v-for="ct in (m.applicableCaseTypes || []).filter(x => x !== '*')" :key="`${m.code}-${ct}`">
+                {{ CASE_TYPE_LABELS[ct] || ct }}
+              </span>
+            </td>
+            <td class="desc-cell">{{ m.description }}</td>
+            <td>
+              <span class="sub-tag" v-for="sc in m.defaultSubCodes" :key="sc">{{ getSubMatterName(sc) }}</span>
+            </td>
+            <td>
+              <span :class="['status-badge', m.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[m.status] }}</span>
+            </td>
+            <td>
+              <button class="dm-btn-sm" @click="openMainMatterForm(m)">缂栬緫</button>
+              <button
+                v-if="m.status === 'ENABLED'" class="dm-btn-sm warn"
+                @click="toggleMainMatterStatus(m, 'DISABLED')"
+              >鍋滅敤</button>
+              <button
+                v-if="m.status === 'DISABLED'" class="dm-btn-sm"
+                @click="toggleMainMatterStatus(m, 'ENABLED')"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 闄勫睘浜嬮」 -->
+    <div v-if="isTreeChildSelected('ALL', 'SUB_MATTER')" class="dm-sub-section">
+      <div class="sub-header">
+        <h3>闄勫睘浜嬮」</h3>
+        <button class="dm-btn dm-btn-primary" @click="openSubMatterForm()">+ 鏂板闄勫睘浜嬮」</button>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th>缂栫爜</th>
+            <th>鍚嶇О</th>
+            <th>璇存槑</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(s, idx) in filteredSubMatters" :key="s.code" :class="{ disabled: s.status !== 'ENABLED', 'is-selected': isDetailSelected('SUB_MATTER', s.code) }" @click="selectDetail('SUB_MATTER', s)">
+            <td>{{ idx + 1 }}</td>
+            <td class="code-cell">{{ s.code }}</td>
+            <td><strong>{{ s.name }}</strong></td>
+            <td class="desc-cell">{{ s.description }}</td>
+            <td>
+              <span :class="['status-badge', s.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[s.status] }}</span>
+            </td>
+            <td>
+              <button class="dm-btn-sm" @click="openSubMatterForm(s)">缂栬緫</button>
+              <button
+                v-if="s.status === 'ENABLED'" class="dm-btn-sm warn"
+                @click="toggleSubMatterStatus(s, 'DISABLED')"
+              >鍋滅敤</button>
+              <button
+                v-if="s.status === 'DISABLED'" class="dm-btn-sm"
+                @click="toggleSubMatterStatus(s, 'ENABLED')"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 涓讳簨椤圭紪杈戝脊绐?-->
+    <div v-if="mainMatterFormVisible" class="dm-modal-overlay" @click.self="mainMatterFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingMainMatter ? '缂栬緫涓讳簨椤?' : '鏂板涓讳簨椤?' }}</h3>
+        <div class="dm-form">
+          <label>缂栫爜 <span class="hint" v-if="editingMainMatter">(涓嶅彲淇敼)</span></label>
+          <input v-model="mainMatterForm.code" :disabled="!!editingMainMatter" />
+          <label>鍚嶇О</label>
+          <input v-model="mainMatterForm.name" />
+          <label>鍥炬爣</label>
+          <input v-model="mainMatterForm.icon" />
+          <label>璇存槑</label>
+          <textarea v-model="mainMatterForm.description" rows="2"></textarea>
+          <label>鍒嗙粍</label>
+          <select v-model="mainMatterForm.groupCode">
+            <option v-for="(lbl, key) in MATTER_GROUP_LABELS" :key="key" :value="key">{{ lbl }}</option>
+          </select>
+          <label>閫傜敤妗堜欢绫诲瀷 (榛樿鍏ㄩ儴)</label>
+          <div class="checkbox-group">
+            <label>
+              <input type="checkbox" value="*" v-model="mainMatterForm.applicableCaseTypes" />
+              鍏ㄩ儴绫诲瀷
+            </label>
+            <label v-for="(lbl, key) in CASE_TYPE_LABELS" :key="key">
+              <input type="checkbox" :value="key" v-model="mainMatterForm.applicableCaseTypes" />
+              {{ lbl }}
+            </label>
+          </div>
+          <label>鎺ㄨ崘闄勫睘浜嬮」 (鍕鹃€?</label>
+          <div class="checkbox-group">
+            <label v-for="s in subMatters.filter(x => x.status === 'ENABLED')" :key="s.code">
+              <input type="checkbox" :value="s.code" v-model="mainMatterForm.defaultSubCodes" />
+              {{ s.name }}
+            </label>
+          </div>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="mainMatterFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveMainMatter">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 闄勫睘浜嬮」缂栬緫寮圭獥 -->
+    <div v-if="subMatterFormVisible" class="dm-modal-overlay" @click.self="subMatterFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingSubMatter ? '缂栬緫闄勫睘浜嬮」' : '鏂板闄勫睘浜嬮」' }}</h3>
+        <div class="dm-form">
+          <label>缂栫爜 <span class="hint" v-if="editingSubMatter">(涓嶅彲淇敼)</span></label>
+          <input v-model="subMatterForm.code" :disabled="!!editingSubMatter" />
+          <label>鍚嶇О</label>
+          <input v-model="subMatterForm.name" />
+          <label>璇存槑</label>
+          <textarea v-model="subMatterForm.description" rows="2"></textarea>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="subMatterFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveSubMatter">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 鈺愨晲鈺?璐骇瀛楀吀闈㈡澘 鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('PROPERTY')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>馃彌锔?璐骇瀛楀吀</h2>
+      <span class="panel-hint">涓ょ骇缁撴瀯锛氫竴绾т富绫伙紙绋冲畾楠ㄦ灦锛? 浜岀骇缁嗗垎锛堜笟鍔＄簿搴︼級锛屽父鐢ㄩ潬鍓</span>
+      <button class="dm-btn dm-btn-primary" @click="openPropertyForm(1)">+ 鏂板涓€绾х被</button>
+    </div>
+
+    <div class="dm-property-tree">
+      <div v-for="l1 in filteredPropertyTree" :key="l1.code" class="prop-l1-group">
+        <div :class="['prop-l1-row', { disabled: l1.status !== 'ENABLED', 'is-selected': isDetailSelected('PROPERTY', l1.code) }]" @click="selectDetail('PROPERTY', l1)">
+          <span class="prop-icon">{{ l1.icon }}</span>
+          <span class="prop-name"><strong>{{ l1.name }}</strong></span>
+          <span class="prop-code">{{ l1.code }}</span>
+          <span v-if="l1.isCommon" class="meta-tag common">甯哥敤</span>
+          <span :class="['status-badge', l1.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[l1.status] }}</span>
+          <span class="prop-desc">{{ l1.description }}</span>
+          <div class="prop-actions">
+            <button class="dm-btn-sm" @click="openPropertyForm(2, l1.code)">+ 浜岀骇</button>
+            <button class="dm-btn-sm" @click="openPropertyEditForm(l1)">缂栬緫</button>
+            <button v-if="l1.status === 'ENABLED'" class="dm-btn-sm warn" @click="togglePropertyStatus(l1, 'DISABLED')">鍋滅敤</button>
+            <button v-if="l1.status === 'DISABLED'" class="dm-btn-sm" @click="togglePropertyStatus(l1, 'ENABLED')">鍚敤</button>
+          </div>
+        </div>
+        <div class="prop-l2-list" v-if="l1.children && l1.children.length">
+          <div
+            v-for="l2 in l1.children" :key="l2.code"
+            :class="['prop-l2-row', { disabled: l2.status !== 'ENABLED', 'is-selected': isDetailSelected('PROPERTY', l2.code) }]"
+            @click="selectDetail('PROPERTY', l2)"
+          >
+            <span class="prop-l2-indent">鈹</span>
+            <span class="prop-name">{{ l2.name }}</span>
+            <span class="prop-code">{{ l2.code }}</span>
+            <span v-if="l2.isCommon" class="meta-tag common">甯哥敤</span>
+            <span :class="['status-badge', l2.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[l2.status] }}</span>
+            <span class="prop-desc">{{ l2.description }}</span>
+            <div class="prop-actions">
+              <button class="dm-btn-sm" @click="openPropertyEditForm(l2)">缂栬緫</button>
+              <button v-if="l2.status === 'ENABLED'" class="dm-btn-sm warn" @click="togglePropertyStatus(l2, 'DISABLED')">鍋滅敤</button>
+              <button v-if="l2.status === 'DISABLED'" class="dm-btn-sm" @click="togglePropertyStatus(l2, 'ENABLED')">鍚敤</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 璐骇鏂板/缂栬緫寮圭獥 -->
+    <div v-if="propertyFormVisible" class="dm-modal-overlay" @click.self="propertyFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingProperty ? '缂栬緫璐骇瀛楀吀椤?' : (propertyForm.level === 1 ? '鏂板涓€绾х被' : '鏂板浜岀骇缁嗗垎') }}</h3>
+        <div class="dm-form">
+          <label>缂栫爜 <span class="hint" v-if="editingProperty">(涓嶅彲淇敼)</span></label>
+          <input v-model="propertyForm.code" :disabled="!!editingProperty" />
+          <label>鍚嶇О</label>
+          <input v-model="propertyForm.name" />
+          <label>鍥炬爣 (涓€绾х被)</label>
+          <input v-model="propertyForm.icon" :disabled="propertyForm.level === 2" />
+          <label>璇存槑</label>
+          <textarea v-model="propertyForm.description" rows="2"></textarea>
+          <label v-if="propertyForm.level === 2">鎵€灞炰竴绾х被</label>
+          <select v-if="propertyForm.level === 2" v-model="propertyForm.parentCode" disabled>
+            <option v-for="l1 in propertyTree" :key="l1.code" :value="l1.code">{{ l1.name }}</option>
+          </select>
+          <label><input type="checkbox" v-model="propertyForm.isCommon" /> 甯哥敤椤癸紙浼樺厛灞曠ず锛</label>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="propertyFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveProperty">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 鈺愨晲鈺?绾跨储瀛楀吀闈㈡澘 鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('CLUE')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>馃攳 绾跨储瀛楀吀</h2>
+      <span class="panel-hint">????????????????????????????????????????????</span>
+      <button class="dm-btn dm-btn-primary" @click="openClueForm()">+ 鏂板绾跨储绫诲瀷</button>
+    </div>
+
+    <table class="dm-table">
+      <thead>
+        <tr>
+          <th style="width:48px">搴忓彿</th>
+          <th style="width:48px">鍥炬爣</th>
+          <th>缂栫爜</th>
+          <th>涓氬姟绫诲瀷</th>
+          <th>鍚嶇О</th>
+          <th>鏉ユ簮澶х被</th>
+          <th>鍙浆鍖栫洰鏍</th>
+          <th>璇存槑</th>
+          <th style="width:60px">甯哥敤</th>
+          <th style="width:80px">鐘舵€</th>
+          <th style="width:120px">鎿嶄綔</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(c, idx) in filteredClueItems" :key="c.code" :class="{ disabled: c.status !== 'ENABLED', 'is-selected': isDetailSelected('CLUE', c.code) }" @click="selectDetail('CLUE', c)">
+          <td>{{ idx + 1 }}</td>
+          <td>{{ c.icon }}</td>
+          <td class="code-cell">{{ c.code }}</td>
+          <td class="code-cell">{{ getClueCategoryLabel(c.clueCategory) }}</td>
+          <td><strong>{{ c.name }}</strong></td>
+          <td>{{ CLUE_SOURCE_LABELS[c.sourceCategory as ClueSourceCategory] || c.sourceCategory }}</td>
+          <td>{{ getConvertTargetLabel(c.convertTarget) }}<template v-if="c.convertTarget === 'PROPERTY' && c.propertyCode"> / {{ c.propertyCode }}</template></td>
+          <td class="desc-cell">{{ c.description }}</td>
+          <td>{{ c.isCommon ? '鉁?' : '' }}</td>
+          <td>
+            <span :class="['status-badge', c.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[c.status] }}</span>
+          </td>
+          <td>
+            <button class="dm-btn-sm" @click="openClueForm(c)">缂栬緫</button>
+            <button
+              v-if="c.status === 'ENABLED'" class="dm-btn-sm warn"
+              @click="toggleClueStatus(c, 'DISABLED')"
+            >鍋滅敤</button>
+            <button
+              v-if="c.status === 'DISABLED'" class="dm-btn-sm"
+              @click="toggleClueStatus(c, 'ENABLED')"
+            >鍚敤</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- 绾跨储缂栬緫寮圭獥 -->
+    <div v-if="clueFormVisible" class="dm-modal-overlay" @click.self="clueFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingClue ? '缂栬緫绾跨储绫诲瀷' : '鏂板绾跨储绫诲瀷' }}</h3>
+        <div class="dm-form">
+          <label>缂栫爜 <span class="hint" v-if="editingClue">(涓嶅彲淇敼)</span></label>
+          <input v-model="clueForm.code" :disabled="!!editingClue" />
+          <label>鍚嶇О</label>
+          <input v-model="clueForm.name" />
+          <label>涓氬姟绫诲瀷锛坈lueCategory锛</label>
+          <input v-model="clueForm.clueCategory" placeholder="??????????ANK_ACCOUNT?? ??????PROPERTY?? ?????EHICLE??" />
+          <label>鍥炬爣</label>
+          <input v-model="clueForm.icon" />
+          <label>璇存槑</label>
+          <textarea v-model="clueForm.description" rows="2"></textarea>
+          <label>鏉ユ簮澶х被</label>
+          <select v-model="clueForm.sourceCategory">
+            <option v-for="(lbl, key) in CLUE_SOURCE_LABELS" :key="key" :value="key">{{ lbl }}</option>
+          </select>
+          <label>鍙浆鍖栫洰鏍</label>
+          <select v-model="clueForm.convertTarget">
+            <option :value="null">鏃</option>
+            <option value="PROPERTY">璐骇</option>
+            <option value="SUBJECT">涓讳綋</option>
+          </select>
+          <label v-if="clueForm.convertTarget === 'PROPERTY'">璐骇瀛楀吀鏄犲皠锛坧ropertyCode锛</label>
+          <input v-if="clueForm.convertTarget === 'PROPERTY'" v-model="clueForm.propertyCode" placeholder="????????REAL_ESTATE?? ?????EHICLE?? ????????ANK_ACCOUNT??" />
+          <label>瀛楁 Schema锛坉etailSchemaJson锛</label>
+          <textarea v-model="clueForm.detailSchemaText" rows="5" placeholder='渚嬪锛歿"fields":[{"key":"accountNo","label":"璐﹀彿","type":"text"}]}'></textarea>
+          <label><input type="checkbox" v-model="clueForm.isCommon" /> 甯哥敤椤</label>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="clueFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveClue">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 鈺愨晲鈺?闃舵闂ㄦ帶瀛楀吀闈㈡澘 鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('STAGE') && isTreeChildSelected('ALL', 'TRANSITION_RULE')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>🔁 阶段流转规则</h2>
+      <span class="panel-hint">定义主状态之间的流转阻断模式、必备任务与提示语，阶段推进以任务完成度为准。</span>
+    </div>
+
+    <div v-if="isTreeChildSelected('ALL', 'TRANSITION_RULE')" class="dm-sub-section">
+      <div class="sub-header">
+        <h3>涓荤姸鎬佹祦杞鍒欙紙鏂板瓧鍏革級</h3>
+        <button class="dm-btn dm-btn-primary" @click="openTransitionRuleForm()">+ 鏂板瑙勫垯</button>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th>婧愪富鐘舵€</th>
+            <th>鐩爣涓荤姸鎬</th>
+            <th style="width:80px">闃绘柇妯″紡</th>
+            <th style="width:80px">蹇呭浠诲姟</th>
+            <th>鎻愮ず璇</th>
+            <th style="width:80px">鏉ユ簮</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(rule, idx) in filteredTransitionRules" :key="`${rule.fromMainStatusCode}-${rule.toMainStatusCode}`" :class="{ disabled: !rule.enabled, 'is-selected': isDetailSelected('TRANSITION_RULE', `${rule.fromMainStatusCode}-${rule.toMainStatusCode}`) }" @click="selectDetail('TRANSITION_RULE', rule, `${rule.fromMainStatusCode}-${rule.toMainStatusCode}`)">
+            <td>{{ idx + 1 }}</td>
+            <td class="code-cell">{{ getMainStatusLabel(rule.fromMainStatusCode) }}</td>
+            <td class="code-cell">{{ getMainStatusLabel(rule.toMainStatusCode) }}</td>
+            <td><span class="meta-tag">{{ getBlockModeLabel(rule.blockMode) }}</span></td>
+            <td>{{ rule.requiredTaskCodes?.length || 0 }}</td>
+            <td class="desc-cell">{{ rule.messageTemplate || '鈥?' }}</td>
+            <td><span :class="['meta-tag', rule.builtIn ? 'builtin' : 'custom']">{{ rule.builtIn ? '鍐呯疆' : '鑷畾涔?' }}</span></td>
+            <td><span :class="['status-badge', rule.enabled ? 'enabled' : 'disabled']">{{ rule.enabled ? '鍚敤' : '鍋滅敤' }}</span></td>
+            <td>
+              <button class="dm-btn-sm" @click="openTransitionRuleForm(rule)">缂栬緫</button>
+              <button
+                v-if="rule.enabled" class="dm-btn-sm warn"
+                @click="toggleTransitionRuleEnabled(rule, false)"
+              >鍋滅敤</button>
+              <button
+                v-else class="dm-btn-sm"
+                @click="toggleTransitionRuleEnabled(rule, true)"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="transitionRuleFormVisible" class="dm-modal-overlay" @click.self="transitionRuleFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingTransitionRule ? '缂栬緫娴佽浆瑙勫垯' : '鏂板娴佽浆瑙勫垯' }}</h3>
+        <div class="dm-form">
+          <label>婧愪富鐘舵€</label>
+          <select v-model="transitionRuleForm.fromMainStatusCode" :disabled="!!editingTransitionRule">
+            <option v-for="item in mainStatusOptions" :key="item.code" :value="item.code">{{ item.name }} ({{ item.code }})</option>
+          </select>
+
+          <label>鐩爣涓荤姸鎬</label>
+          <select v-model="transitionRuleForm.toMainStatusCode" :disabled="!!editingTransitionRule">
+            <option v-for="item in mainStatusOptions" :key="item.code" :value="item.code">{{ item.name }} ({{ item.code }})</option>
+          </select>
+
+          <label>闃绘柇妯″紡</label>
+          <select v-model="transitionRuleForm.blockMode">
+            <option value="NONE">涓嶉樆鏂紙NONE锛</option>
+            <option value="SOFT">杞樆鏂紙SOFT锛</option>
+            <option value="HARD">纭樆鏂紙HARD锛</option>
+          </select>
+
+          <label>蹇呭浠诲姟缂栫爜 (閫楀彿鍒嗛殧)</label>
+          <input v-model="transitionRuleForm.requiredTaskCodesRaw" placeholder="TASK_A, TASK_B" />
+
+          <label>瀛楁瑙勫垯 JSON</label>
+          <textarea v-model="transitionRuleForm.requiredFieldRulesRaw" rows="5" placeholder="[]"></textarea>
+
+          <label>鎻愮ず璇</label>
+          <textarea v-model="transitionRuleForm.messageTemplate" rows="2"></textarea>
+
+          <label><input type="checkbox" v-model="transitionRuleForm.enabled" /> 鍚敤</label>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="transitionRuleFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="saveTransitionRule">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- 鈺愨晲鈺?韬唤涓庤鑹插瓧鍏搁潰鏉?鈺愨晲鈺?-->
+  <section v-if="shouldShowPanel('IDENTITY_ROLE')" class="dm-panel">
+    <div class="panel-toolbar">
+      <h2>馃懃 韬唤瀛楀吀</h2>
+      <span class="panel-hint">浠呯淮鎶や汉鍛樼被鍨嬶紱妗堜欢瑙掕壊宸茶縼绉昏嚦绋嬪簭瑙掕壊瀛楀吀锛堟浠剁姸鎬佸瓧鍏革級</span>
+    </div>
+
+    <div class="dm-sub-section">
+      <div class="sub-header">
+        <h3>浜哄憳绫诲瀷</h3>
+        <button class="dm-btn dm-btn-primary" @click="openPersonTypeForm()">+ 鏂板浜哄憳绫诲瀷</button>
+      </div>
+      <table class="dm-table">
+        <thead>
+          <tr>
+            <th style="width:48px">搴忓彿</th>
+            <th>缂栫爜</th>
+            <th>鍚嶇О</th>
+            <th>璇存槑</th>
+            <th style="width:80px">鐘舵€</th>
+            <th style="width:120px">鎿嶄綔</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(item, idx) in personTypes" :key="item.code" :class="{ disabled: item.status !== 'ENABLED', 'is-selected': isDetailSelected('PERSON_TYPE', item.code) }" @click="selectDetail('PERSON_TYPE', item)">
+            <td>{{ idx + 1 }}</td>
+            <td class="code-cell">{{ item.code }}</td>
+            <td><strong>{{ item.name }}</strong></td>
+            <td class="desc-cell">{{ item.description || '鈥?' }}</td>
+            <td>
+              <span :class="['status-badge', item.status.toLowerCase()]">{{ DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] }}</span>
+            </td>
+            <td>
+              <button class="dm-btn-sm" @click="openPersonTypeForm(item)">缂栬緫</button>
+              <button
+                v-if="item.status === 'ENABLED'" class="dm-btn-sm warn"
+                @click="togglePersonTypeStatus(item, 'DISABLED')"
+              >鍋滅敤</button>
+              <button
+                v-if="item.status === 'DISABLED'" class="dm-btn-sm"
+                @click="togglePersonTypeStatus(item, 'ENABLED')"
+              >鍚敤</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="personTypeFormVisible" class="dm-modal-overlay" @click.self="personTypeFormVisible = false">
+      <div class="dm-modal">
+        <h3>{{ editingPersonType ? '缂栬緫浜哄憳绫诲瀷' : '鏂板浜哄憳绫诲瀷' }}</h3>
+        <div class="dm-form">
+          <label>缂栫爜 <span class="hint" v-if="editingPersonType">(涓嶅彲淇敼)</span></label>
+          <input v-model="personTypeForm.code" :disabled="!!editingPersonType" />
+          <label>鍚嶇О</label>
+          <input v-model="personTypeForm.name" />
+          <label>璇存槑</label>
+          <textarea v-model="personTypeForm.description" rows="2"></textarea>
+        </div>
+        <div class="dm-modal-actions">
+          <button class="dm-btn" @click="personTypeFormVisible = false">鍙栨秷</button>
+          <button class="dm-btn dm-btn-primary" @click="savePersonType">淇濆瓨</button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- 鈺愨晲鈺?鍙樻洿鏃ュ織闈㈡澘 鈺愨晲鈺?-->
+  <div class="dm-changelog-section" v-if="changeLogs.length">
+    <h3>馃摑 鏈€杩戝彉鏇存棩蹇</h3>
+    <div class="changelog-list">
+      <div v-for="log in changeLogs" :key="log.id" class="changelog-item">
+        <span class="cl-time">{{ formatTime(log.createdAt) }}</span>
+        <span class="cl-action">{{ getChangeLogActionLabel(log.action) }}</span>
+        <span class="cl-category">{{ DICT_CATEGORY_LABELS[log.category] || log.category }}</span>
+        <span class="cl-code">{{ log.itemCode }}</span>
+        <span class="cl-operator">{{ log.operatorName }}</span>
+      </div>
+    </div>
+  </div>
+        </div>
+
+        <aside class="dm-detail-pane">
+          <div v-if="selectedDetailCard" class="dm-detail-card dm-detail-card-focus">
+            <div class="dm-detail-kicker">{{ selectedDetailCard.kicker }}</div>
+            <h3>{{ selectedDetailCard.title }}</h3>
+            <div class="dm-detail-subtitle-row">
+              <span class="dm-detail-subtitle">{{ selectedDetailCard.subtitle }}</span>
+              <span :class="['status-badge', selectedDetail?.item?.enabled === false || selectedDetail?.item?.status === 'DISABLED' ? 'disabled' : 'enabled']">{{ selectedDetailCard.status }}</span>
+            </div>
+            <div v-if="selectedDetailCard.fields.length" class="dm-detail-fields">
+              <div v-for="field in selectedDetailCard.fields" :key="field.label" class="dm-detail-field">
+                <span>{{ field.label }}</span>
+                <strong>{{ field.value }}</strong>
+              </div>
+            </div>
+            <p>{{ selectedDetailCard.description }}</p>
+          </div>
+
+          <div v-else class="dm-detail-card">
+            <div class="dm-detail-kicker">鐩綍鎽樿</div>
+            <h3>{{ selectedTreePath }}</h3>
+            <p>{{ currentTreeMetrics.note }}</p>
+          </div>
+
+          <div class="dm-detail-card">
+            <div class="dm-detail-kicker">褰撳墠缁熻</div>
+            <div class="dm-detail-stats">
+              <div class="dm-detail-stat">
+                <span>鎬绘暟</span>
+                <strong>{{ currentTreeMetrics.total }}</strong>
+              </div>
+              <div class="dm-detail-stat">
+                <span>鍚敤</span>
+                <strong>{{ currentTreeMetrics.enabled }}</strong>
+              </div>
+              <div class="dm-detail-stat">
+                <span>鍋滅敤</span>
+                <strong>{{ currentTreeMetrics.disabled }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="dm-detail-card" v-if="currentTreeActionHints.length">
+            <div class="dm-detail-kicker">鏁寸悊寤鸿</div>
+            <ul class="dm-detail-hints">
+              <li v-for="hint in currentTreeActionHints" :key="hint">{{ hint }}</li>
+            </ul>
+          </div>
+
+          <div class="dm-detail-card" v-if="changeLogs.length">
+            <div class="dm-detail-kicker">鏈€杩戝彉鏇</div>
+            <div class="dm-detail-log" v-for="log in changeLogs.slice(0, 5)" :key="`side-${log.id}`">
+              <strong>{{ getChangeLogActionLabel(log.action) }}</strong>
+              <span>{{ DICT_CATEGORY_LABELS[log.category] || log.category }}</span>
+              <code>{{ log.itemCode }}</code>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, computed, onMounted } from 'vue'
+import { dictApi } from '../api/dictionary'
+import type {
+  DictCategory,
+  DictPanelTab,
+  DictItemStatus,
+  CaseStatusDictItem,
+  CaseStatusDictType,
+  StageDictItem,
+  StageGroup,
+  MainMatterDictItem,
+  SubMatterDictItem,
+  PropertyDictItem,
+  ClueDictItem,
+  ClueSourceCategory,
+  DictChangeLog,
+  IdentityDictItem,
+  StageFieldSchemaDictItem,
+  StageTaskTemplateDictItem,
+  TransitionRuleDictItem,
+} from '../types/dictionary'
+import {
+  DICT_PANEL_TABS,
+  DICT_ITEM_STATUS_LABELS,
+  DICT_CATEGORY_LABELS,
+  CASE_STATUS_DICT_TYPE_LABELS,
+  STAGE_GROUP_LABELS,
+  MATTER_GROUP_LABELS,
+  CLUE_SOURCE_LABELS,
+  DEFAULT_STAGE_ITEMS,
+  DEFAULT_TEAM_CASE_STATUS_ITEMS,
+  DEFAULT_MAIN_MATTERS,
+  DEFAULT_SUB_MATTERS,
+  DEFAULT_PROPERTY_L1,
+  DEFAULT_PROPERTY_L2,
+  DEFAULT_CLUE_ITEMS,
+} from '../types/dictionary'
+
+// 鈹€鈹€鈹€ 鐘舵€?鈹€鈹€鈹€
+const activeTab = ref<DictPanelTab>('STAGE')
+const selectedTreeRoot = ref<'ALL' | DictPanelTab>('ALL')
+const selectedTreeChildKey = ref('ALL')
+const treeExpandedTabs = reactive(new Set<DictPanelTab>(['STAGE']))
+const currentStageCode = ref<string | null>(null)
+const selectedDetail = ref<{ kind: string; item: any; id: string } | null>(null)
+const overview = ref<Record<string, { total: number; enabled: number; disabled: number }> | null>(null)
+const changeLogs = ref<DictChangeLog[]>([])
+
+function selectTreeRootAll() {
+  selectedTreeRoot.value = 'ALL'
+  selectedTreeChildKey.value = 'ALL'
+  currentStageCode.value = null
+  selectedDetail.value = null
+}
+
+function toggleTreeTab(tab: DictPanelTab) {
+  if (treeExpandedTabs.has(tab)) treeExpandedTabs.delete(tab)
+  else treeExpandedTabs.add(tab)
+}
+
+function selectTreeTab(tab: DictPanelTab) {
+  selectedTreeRoot.value = tab
+  selectedTreeChildKey.value = 'ALL'
+  activeTab.value = tab
+  if (tab !== 'STAGE') currentStageCode.value = null
+  selectedDetail.value = null
+  if (!treeExpandedTabs.has(tab)) treeExpandedTabs.add(tab)
+}
+
+function selectTreeChild(tab: DictPanelTab, childKey: string) {
+  selectedTreeRoot.value = tab
+  selectedTreeChildKey.value = childKey
+  activeTab.value = tab
+  if (tab !== 'STAGE') currentStageCode.value = null
+  selectedDetail.value = null
+  if (!treeExpandedTabs.has(tab)) treeExpandedTabs.add(tab)
+}
+
+function selectStageWorkspace(stageCode: string, targetChildKey: string = 'STAGE_ITEMS') {
+  currentStageCode.value = stageCode
+  selectTreeChild('STAGE', targetChildKey)
+}
+
+function selectCurrentRootChild(childKey: string) {
+  if (selectedTreeRoot.value === 'ALL') return
+  selectTreeChild(selectedTreeRoot.value, childKey)
+}
+
+function selectDetail(kind: string, item: any, id?: string) {
+  selectedDetail.value = {
+    kind,
+    item,
+    id: String(id || item.code || item.taskCode || item.mainStatusCode || item.id || ''),
+  }
+}
+
+function isDetailSelected(kind: string, code?: string | null) {
+  if (!selectedDetail.value || selectedDetail.value.kind !== kind) return false
+  return selectedDetail.value.id === String(code || '')
+}
+
+function shouldShowPanel(tab: DictPanelTab) {
+  if (selectedTreeRoot.value === 'ALL') return true
+  if (selectedTreeChildKey.value === 'ALL') return false
+  return activeTab.value === tab
+}
+
+function isTreeChildSelected(...keys: string[]) {
+  if (selectedTreeRoot.value === 'ALL') return true
+  return keys.includes(selectedTreeChildKey.value)
+}
+
+const showRootOverview = computed(() => selectedTreeRoot.value !== 'ALL' && selectedTreeChildKey.value === 'ALL')
+
+const currentRootNode = computed(() => {
+  if (selectedTreeRoot.value === 'ALL') return null
+  return dictTreeNodes.value.find((item) => item.key === selectedTreeRoot.value) || null
+})
+
+const currentRootChildren = computed(() => currentRootNode.value?.children || [])
+const stageTreeItems = computed(() => stages.value.map((item) => ({ code: item.code, name: item.name, status: item.status || 'ENABLED' })))
+const currentStageName = computed(() => stages.value.find((item) => item.code === currentStageCode.value)?.name || '')
+
+const filteredStageFieldSchemas = computed(() => {
+  if (!currentStageCode.value) return stageFieldSchemas.value
+  return stageFieldSchemas.value.filter((item) => item.mainStatusCode === currentStageCode.value)
+})
+
+const filteredStageTaskTemplates = computed(() => {
+  if (!currentStageCode.value) return stageTaskTemplates.value
+  return stageTaskTemplates.value.filter((item) => item.mainStatusCode === currentStageCode.value)
+})
+
+const filteredTransitionRules = computed(() => {
+  if (!currentStageCode.value) return transitionRules.value
+  return transitionRules.value.filter((item) => item.fromMainStatusCode === currentStageCode.value || item.toMainStatusCode === currentStageCode.value)
+})
+
+
+type StageTaskSource = 'DEFAULT_TEMPLATE' | 'STAGE_TEMPLATE' | 'TRANSITION_RULE'
+
+const STAGE_TASK_SOURCE_LABELS: Record<StageTaskSource, string> = {
+  DEFAULT_TEMPLATE: '榛樿妯℃澘',
+  STAGE_TEMPLATE: '闃舵妯℃澘',
+  TRANSITION_RULE: '娴佽浆瑙勫垯',
+}
+
+interface StageRequiredTaskItem {
+  code: string
+  label: string
+  sources: StageTaskSource[]
+  sourceLabel: string
+}
+
+function buildStageRequiredTaskItems(stageCode: string): StageRequiredTaskItem[] {
+  const taskSourceMap = new Map<string, Set<StageTaskSource>>()
+
+  const addTaskSource = (taskCodeRaw: string | null | undefined, source: StageTaskSource) => {
+    const taskCode = String(taskCodeRaw || '').trim()
+    if (!taskCode) return
+    if (!taskSourceMap.has(taskCode)) taskSourceMap.set(taskCode, new Set())
+    taskSourceMap.get(taskCode)!.add(source)
+  }
+
+  const stage = stages.value.find((item) => item.code === stageCode)
+  for (const code of stage?.defaultTaskTemplates || []) addTaskSource(code, 'DEFAULT_TEMPLATE')
+
+  for (const task of stageTaskTemplates.value) {
+    if (task.mainStatusCode === stageCode) addTaskSource(task.taskCode, 'STAGE_TEMPLATE')
+  }
+
+  for (const rule of transitionRules.value) {
+    if (rule.fromMainStatusCode !== stageCode) continue
+    for (const code of rule.requiredTaskCodes || []) addTaskSource(code, 'TRANSITION_RULE')
+  }
+
+
+  const sourceOrder: StageTaskSource[] = ['DEFAULT_TEMPLATE', 'STAGE_TEMPLATE', 'TRANSITION_RULE']
+  return Array.from(taskSourceMap.entries()).map(([code, sourceSet]) => {
+    const orderedSources = sourceOrder.filter((source) => sourceSet.has(source))
+    return {
+      code,
+      label: getTaskCodeLabel(code),
+      sources: orderedSources,
+      sourceLabel: orderedSources.map((source) => STAGE_TASK_SOURCE_LABELS[source]).join(' / '),
+    }
+  })
+}
+
+const stageRequiredTaskItemsMap = computed<Record<string, StageRequiredTaskItem[]>>(() => {
+  const result: Record<string, StageRequiredTaskItem[]> = {}
+  for (const stage of stages.value) {
+    result[stage.code] = buildStageRequiredTaskItems(stage.code)
+  }
+  return result
+})
+
+function getStageRequiredTaskItems(stageCode: string): StageRequiredTaskItem[] {
+  return stageRequiredTaskItemsMap.value[stageCode] || []
+}
+
+function getStageRequiredTaskSummary(stageCode: string, max: number = 3) {
+  const items = getStageRequiredTaskItems(stageCode)
+  if (!items.length) return '鈥?'
+  const shown = items.slice(0, max).map((item) => item.label)
+  if (items.length <= max) return shown.join('銆?')
+  return `${shown.join('銆?')} +${items.length - max}`
+}
+
+
+function getStageTransitionCount(stageCode: string) {
+  return transitionRules.value.filter((item) => item.fromMainStatusCode === stageCode).length
+}
+
+function isStageTreeItemActive(stageCode: string) {
+  return selectedTreeRoot.value === 'STAGE' && selectedTreeChildKey.value === 'STAGE_ITEMS' && currentStageCode.value === stageCode
+}
+
+// 鈹€鈹€鈹€ 鏂板瓧鍏革細闃舵瀛楁 / 闃舵浜嬮」妯℃澘 / 涓荤姸鎬佹祦杞鍒?鈹€鈹€鈹€
+const stageFieldSchemas = ref<StageFieldSchemaDictItem[]>([])
+const stageTaskTemplates = ref<StageTaskTemplateDictItem[]>([])
+const transitionRules = ref<TransitionRuleDictItem[]>([])
+
+const mainStatusOptions = computed(() =>
+  stages.value
+    .map((item) => ({ code: item.code, name: item.name, sortOrder: item.sortOrder || 0 }))
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+)
+
+const taskTypeOptions = computed(() => {
+  const fromDict = caseStatusItems.value
+    .filter(item => item.dictType === 'TASK_TYPE' && item.status === 'ENABLED')
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(item => item.code)
+  return fromDict.length ? fromDict : ['REVIEW', 'FOLLOW_UP', 'COURT_ACTION', 'MATERIAL']
+})
+
+const taskOwnerRoleOptions = computed(() => {
+  const fromDict = caseStatusItems.value
+    .filter(item => item.dictType === 'TASK_OWNER_ROLE' && item.status === 'ENABLED')
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .map(item => item.code)
+  return fromDict.length ? fromDict : ['LEAD_LAWYER', 'ASSOCIATE_LAWYER', 'ASSISTANT']
+})
+
+const TASK_TYPE_LABELS: Record<string, string> = {
+  REVIEW: '澶嶆牳',
+  FOLLOW_UP: '璺熻繘',
+  COURT_ACTION: '娉曢櫌鍔ㄤ綔',
+  MATERIAL: '鏉愭枡澶勭悊',
+  GENERAL: '閫氱敤浠诲姟',
+}
+
+const TASK_OWNER_ROLE_LABELS: Record<string, string> = {
+  LEAD_LAWYER: '涓诲姙寰嬪笀',
+  ASSOCIATE_LAWYER: '鍗忓姙寰嬪笀',
+  ASSISTANT: '寰嬪笀鍔╃悊',
+  TEAM_LEAD: '鍥㈤槦璐熻矗浜?',
+  OWNER: '鍥㈤槦鎵€鏈夎€?',
+}
+
+const BLOCK_MODE_LABELS: Record<'NONE' | 'SOFT' | 'HARD', string> = {
+  NONE: '涓嶉樆鏂?',
+  SOFT: '杞樆鏂?',
+  HARD: '纭樆鏂?',
+}
+
+const CONVERT_TARGET_LABELS: Record<string, string> = {
+  PROPERTY: '璐骇',
+  SUBJECT: '涓讳綋',
+}
+
+const CLUE_CATEGORY_LABELS: Record<string, string> = {
+  BANK_ACCOUNT: '閾惰璐︽埛',
+  PROPERTY: '涓嶅姩浜?',
+  VEHICLE: '杞﹁締',
+  COMPANY_EQUITY: '鍏徃鑲℃潈',
+  RECEIVABLE: '搴旀敹娆?',
+  MOBILE_PAYMENT: '绉诲姩鏀粯',
+  SECURITIES: '璇佸埜璧勪骇',
+}
+
+const CHANGELOG_ACTION_LABELS: Record<string, string> = {
+  CREATE: '鏂板',
+  UPDATE: '鏇存柊',
+  DELETE: '鍒犻櫎',
+  ENABLE: '鍚敤',
+  DISABLE: '鍋滅敤',
+  IMPORT: '瀵煎叆',
+  EXPORT: '瀵煎嚭',
+}
+
+function getTaskTypeLabel(typeCode?: string) {
+  const code = String(typeCode || '').trim()
+  if (!code) return '鈥?'
+  return TASK_TYPE_LABELS[code] ? `${TASK_TYPE_LABELS[code]} (${code})` : code
+}
+
+function getTaskOwnerRoleLabel(roleCode?: string) {
+  const code = String(roleCode || '').trim()
+  if (!code) return '鈥?'
+  return TASK_OWNER_ROLE_LABELS[code] ? `${TASK_OWNER_ROLE_LABELS[code]} (${code})` : code
+}
+
+function getBlockModeLabel(mode?: 'NONE' | 'SOFT' | 'HARD') {
+  if (!mode) return '鈥?'
+  const label = BLOCK_MODE_LABELS[mode]
+  return label ? `${label} (${mode})` : mode
+}
+
+function getConvertTargetLabel(target?: string | null) {
+  const code = String(target || '').trim()
+  if (!code) return '鈥?'
+  return CONVERT_TARGET_LABELS[code] ? `${CONVERT_TARGET_LABELS[code]} (${code})` : code
+}
+
+function getMainStatusLabel(code?: string | null) {
+  const raw = String(code || '').trim()
+  if (!raw) return '鈥?'
+  const found = stages.value.find((s) => s.code === raw)
+  if (found?.name) return `${found.name} (${raw})`
+  return raw
+}
+
+function getTaskCodeLabel(taskCode?: string | null) {
+  const raw = String(taskCode || '').trim()
+  if (!raw) return '鈥?'
+  const found = stageTaskTemplates.value.find((t) => t.taskCode === raw)
+  if (found?.taskName) return `${found.taskName} (${raw})`
+  return raw
+}
+
+function getCaseStatusMappingLabel(mappingCode?: string | null) {
+  const raw = String(mappingCode || '').trim()
+  if (!raw) return '鈥?'
+  return getMainStatusLabel(raw)
+}
+
+function getClueCategoryLabel(categoryCode?: string | null) {
+  const raw = String(categoryCode || '').trim()
+  if (!raw) return '鈥?'
+  const label = CLUE_CATEGORY_LABELS[raw]
+  return label ? `${label} (${raw})` : raw
+}
+
+
+function getChangeLogActionLabel(action?: string | null) {
+  const raw = String(action || '').trim().toUpperCase()
+  if (!raw) return '鈥?'
+  return CHANGELOG_ACTION_LABELS[raw] || raw
+}
+
+const stageFieldSchemaFormVisible = ref(false)
+const editingStageFieldSchema = ref<StageFieldSchemaDictItem | null>(null)
+const stageFieldSchemaForm = reactive({
+  mainStatusCode: '',
+  schemaVersion: 1,
+  fieldSchemaJsonRaw: '{\n  "fields": []\n}',
+  enabled: true,
+})
+
+const stageTaskTemplateFormVisible = ref(false)
+const editingStageTaskTemplate = ref<StageTaskTemplateDictItem | null>(null)
+const stageTaskTemplateForm = reactive({
+  mainStatusCode: '',
+  taskCode: '',
+  taskName: '',
+  taskType: 'REVIEW',
+  taskCategory: 'GENERAL',
+  requiredFlag: false,
+  sortNo: 10,
+  ownerRoleCode: 'ASSISTANT',
+  defaultDueDays: null as number | null,
+  fieldSchemaJsonRaw: '{}',
+  enabled: true,
+})
+
+const transitionRuleFormVisible = ref(false)
+const editingTransitionRule = ref<TransitionRuleDictItem | null>(null)
+const transitionRuleForm = reactive({
+  fromMainStatusCode: '',
+  toMainStatusCode: '',
+  blockMode: 'NONE' as 'NONE' | 'SOFT' | 'HARD',
+  requiredTaskCodesRaw: '',
+  requiredFieldRulesRaw: '[]',
+  messageTemplate: '',
+  enabled: true,
+})
+
+const dictIoForm = reactive({
+  dictTypes: ['MAIN_STATUS', 'STAGE_FIELD_SCHEMA', 'STAGE_TASK_TEMPLATE', 'TRANSITION_RULE'] as string[],
+  payloadRaw: '',
+  mode: 'UPSERT_SAFE' as 'ADD_ONLY' | 'UPSERT_SAFE' | 'FORCE_BASELINE',
+  confirmToken: '',
+  batchId: '',
+  showErrorsOnly: false,
+  errorCodeFilter: '',
+})
+
+const dictIoResult = reactive({
+  fileHash: '',
+  confirmToken: '',
+  confirmTokenExpiresAt: '',
+  importBatchId: '',
+  importBatchStatus: '',
+  importBatchStatusClass: 'disabled',
+  validatedPayloadHash: '',
+  currentPayloadHash: '',
+  resultRaw: '',
+})
+const payloadFileInputRef = ref<HTMLInputElement | null>(null)
+
+function stableCanonicalize(input: unknown): unknown {
+  if (Array.isArray(input)) {
+    return input.map(stableCanonicalize)
+  }
+  if (input && typeof input === 'object') {
+    const source = input as Record<string, unknown>
+    const out: Record<string, unknown> = {}
+    for (const key of Object.keys(source).sort()) {
+      out[key] = stableCanonicalize(source[key])
+    }
+    return out
+  }
+  return input
+}
+
+async function hashPayloadObject(payload: unknown): Promise<string> {
+  if (!globalThis.crypto?.subtle) return ''
+  const canonical = JSON.stringify(stableCanonicalize(payload))
+  const bytes = new TextEncoder().encode(canonical)
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  const hashHex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('')
+  return `sha256:${hashHex}`
+}
+
+const dictIoPayloadHashMatched = computed(() => {
+  if (!dictIoResult.validatedPayloadHash || !dictIoResult.currentPayloadHash) return null
+  return dictIoResult.validatedPayloadHash === dictIoResult.currentPayloadHash
+})
+
+const dictIoErrorSummary = computed(() => {
+  try {
+    const parsed = JSON.parse(dictIoResult.resultRaw || '{}') as Record<string, any>
+    const data = parsed?.errors || parsed?.data?.errors || []
+    const arr = Array.isArray(data) ? data : []
+    const grouped: Record<string, number> = {}
+    for (const err of arr) {
+      const code = String(err?.errorCode || 'UNKNOWN')
+      grouped[code] = (grouped[code] || 0) + 1
+    }
+    return Object.entries(grouped)
+      .map(([errorCode, count]) => ({ errorCode, count }))
+      .sort((a, b) => b.count - a.count)
+  } catch {
+    return [] as Array<{ errorCode: string; count: number }>
+  }
+})
+
+const dictIoErrorItems = computed(() => {
+  try {
+    const parsed = JSON.parse(dictIoResult.resultRaw || '{}') as Record<string, any>
+    const data = parsed?.errors || parsed?.data?.errors || []
+    return Array.isArray(data) ? data : []
+  } catch {
+    return [] as Array<Record<string, unknown>>
+  }
+})
+
+const dictIoFilteredErrorItems = computed(() => {
+  if (!dictIoForm.errorCodeFilter) return dictIoErrorItems.value
+  return dictIoErrorItems.value.filter((item: any) => String(item?.errorCode || '') === dictIoForm.errorCodeFilter)
+})
+
+function mapBatchStatusClass(statusRaw: string): 'enabled' | 'disabled' {
+  const status = String(statusRaw || '').toUpperCase()
+  if (status === 'COMPLETED') return 'enabled'
+  return 'disabled'
+}
+
+async function copyFilteredErrorsJson() {
+  const text = JSON.stringify(dictIoFilteredErrorItems.value, null, 2)
+  if (!text || text === '[]') {
+    alert('褰撳墠鏃犲彲澶嶅埗閿欒璁板綍')
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    alert('閿欒 JSON 宸插鍒?')
+  } catch {
+    alert('澶嶅埗澶辫触锛岃鎵嬪姩澶嶅埗缁撴灉鏂囨湰')
+  }
+}
+
+// 鈹€鈹€鈹€ 妗堜欢鐘舵€佸瓧鍏?鈹€鈹€鈹€
+const caseStatusItems = ref<CaseStatusDictItem[]>([])
+const caseStatusFormVisible = ref(false)
+const editingCaseStatus = ref<CaseStatusDictItem | null>(null)
+const caseStatusForm = reactive({
+  dictType: 'TEAM_CASE_STATUS' as CaseStatusDictType,
+  code: '',
+  name: '',
+  mappingCode: '',
+  description: '',
+})
+
+const caseStatusGroups = computed(() => {
+  const order = Object.keys(CASE_STATUS_DICT_TYPE_LABELS) as CaseStatusDictType[]
+  return order.map(dictType => ({
+    dictType,
+    items: caseStatusItems.value
+      .filter(item => item.dictType === dictType)
+      .sort((a, b) => a.sortOrder - b.sortOrder),
+  })).filter(group => group.items.length > 0)
+})
+
+const filteredCaseStatusGroups = computed(() => {
+  if (selectedTreeRoot.value !== 'CASE_STATUS' || selectedTreeChildKey.value === 'ALL') {
+    return caseStatusGroups.value
+  }
+  return caseStatusGroups.value.filter((group) => group.dictType === selectedTreeChildKey.value)
+})
+
+function openCaseStatusForm(item?: CaseStatusDictItem) {
+  editingCaseStatus.value = item || null
+  if (item) {
+    caseStatusForm.dictType = item.dictType
+    caseStatusForm.code = item.code
+    caseStatusForm.name = item.name
+    caseStatusForm.mappingCode = item.mappingCode || ''
+    caseStatusForm.description = item.description || ''
+  } else {
+    caseStatusForm.dictType = 'TEAM_CASE_STATUS'
+    caseStatusForm.code = ''
+    caseStatusForm.name = ''
+    caseStatusForm.mappingCode = ''
+    caseStatusForm.description = ''
+  }
+  caseStatusFormVisible.value = true
+}
+
+async function saveCaseStatusItem() {
+  const payload: Partial<CaseStatusDictItem> = {
+    dictType: caseStatusForm.dictType,
+    code: caseStatusForm.code,
+    name: caseStatusForm.name,
+    mappingCode: caseStatusForm.mappingCode || null,
+    description: caseStatusForm.description,
+  }
+  try {
+    if (editingCaseStatus.value) {
+      await dictApi.updateCaseStatusItem(caseStatusForm.dictType, caseStatusForm.code, payload)
+    } else {
+      await dictApi.createCaseStatusItem(payload)
+    }
+    caseStatusFormVisible.value = false
+    await loadCaseStatusDicts()
+  } catch {
+    if (editingCaseStatus.value) {
+      const found = caseStatusItems.value.find(x => x.dictType === caseStatusForm.dictType && x.code === caseStatusForm.code)
+      if (found) Object.assign(found, payload)
+    } else {
+      caseStatusItems.value.push({
+        ...(payload as CaseStatusDictItem),
+        sortOrder: caseStatusItems.value.filter(x => x.dictType === caseStatusForm.dictType).length * 10 + 10,
+        status: 'ENABLED',
+        builtIn: false,
+      })
+    }
+    caseStatusFormVisible.value = false
+  }
+}
+
+async function toggleCaseStatusItem(item: CaseStatusDictItem, status: DictItemStatus) {
+  try { await dictApi.updateCaseStatusItemStatus(item.dictType, item.code, status) } catch { /* fallback */ }
+  item.status = status
+}
+
+async function toggleStageFieldSchemaEnabled(item: StageFieldSchemaDictItem, enabled: boolean) {
+  try {
+    await dictApi.updateStageFieldSchemaEnabled(item.mainStatusCode, item.schemaVersion, enabled)
+    item.enabled = enabled
+  } catch {
+    item.enabled = enabled
+  }
+}
+
+async function toggleStageTaskTemplateEnabled(item: StageTaskTemplateDictItem, enabled: boolean) {
+  try {
+    await dictApi.updateStageTaskTemplateEnabled(item.mainStatusCode, item.taskCode, enabled)
+    item.enabled = enabled
+  } catch {
+    item.enabled = enabled
+  }
+}
+
+async function toggleTransitionRuleEnabled(item: TransitionRuleDictItem, enabled: boolean) {
+  try {
+    await dictApi.updateTransitionRuleEnabled(item.fromMainStatusCode, item.toMainStatusCode, enabled)
+    item.enabled = enabled
+  } catch {
+    item.enabled = enabled
+  }
+}
+
+function openStageFieldSchemaForm(item?: StageFieldSchemaDictItem) {
+  editingStageFieldSchema.value = item || null
+  if (item) {
+    stageFieldSchemaForm.mainStatusCode = item.mainStatusCode
+    stageFieldSchemaForm.schemaVersion = item.schemaVersion
+    stageFieldSchemaForm.fieldSchemaJsonRaw = JSON.stringify(item.fieldSchemaJson || {}, null, 2)
+    stageFieldSchemaForm.enabled = !!item.enabled
+  } else {
+    stageFieldSchemaForm.mainStatusCode = mainStatusOptions.value[0]?.code || ''
+    stageFieldSchemaForm.schemaVersion = 1
+    stageFieldSchemaForm.fieldSchemaJsonRaw = '{\n  "fields": []\n}'
+    stageFieldSchemaForm.enabled = true
+  }
+  stageFieldSchemaFormVisible.value = true
+}
+
+async function saveStageFieldSchema() {
+  let parsedSchema: Record<string, unknown> = {}
+  try {
+    parsedSchema = JSON.parse(stageFieldSchemaForm.fieldSchemaJsonRaw || '{}')
+  } catch {
+    alert('瀛楁 Schema JSON 鏍煎紡閿欒')
+    return
+  }
+
+  const payload: Partial<StageFieldSchemaDictItem> = {
+    mainStatusCode: stageFieldSchemaForm.mainStatusCode,
+    schemaVersion: Number(stageFieldSchemaForm.schemaVersion || 1),
+    fieldSchemaJson: parsedSchema,
+    enabled: stageFieldSchemaForm.enabled,
+  }
+  try {
+    if (editingStageFieldSchema.value) {
+      await dictApi.updateStageFieldSchema(stageFieldSchemaForm.mainStatusCode, payload as Partial<StageFieldSchemaDictItem> & { schemaVersion: number })
+    } else {
+      await dictApi.createStageFieldSchema(payload)
+    }
+    stageFieldSchemaFormVisible.value = false
+    await loadNewStageDicts()
+  } catch {
+    stageFieldSchemaFormVisible.value = false
+  }
+}
+
+function openStageTaskTemplateForm(item?: StageTaskTemplateDictItem) {
+  editingStageTaskTemplate.value = item || null
+  if (item) {
+    stageTaskTemplateForm.mainStatusCode = item.mainStatusCode
+    stageTaskTemplateForm.taskCode = item.taskCode
+    stageTaskTemplateForm.taskName = item.taskName
+    stageTaskTemplateForm.taskType = item.taskType
+    stageTaskTemplateForm.taskCategory = item.taskCategory
+    stageTaskTemplateForm.requiredFlag = !!item.requiredFlag
+    stageTaskTemplateForm.sortNo = item.sortNo || 0
+    stageTaskTemplateForm.ownerRoleCode = item.ownerRoleCode
+    stageTaskTemplateForm.defaultDueDays = item.defaultDueDays ?? null
+    stageTaskTemplateForm.fieldSchemaJsonRaw = JSON.stringify(item.fieldSchemaJson || {}, null, 2)
+    stageTaskTemplateForm.enabled = !!item.enabled
+  } else {
+    stageTaskTemplateForm.mainStatusCode = mainStatusOptions.value[0]?.code || ''
+    stageTaskTemplateForm.taskCode = ''
+    stageTaskTemplateForm.taskName = ''
+    stageTaskTemplateForm.taskType = taskTypeOptions.value[0] || 'REVIEW'
+    stageTaskTemplateForm.taskCategory = 'GENERAL'
+    stageTaskTemplateForm.requiredFlag = false
+    stageTaskTemplateForm.sortNo = 10
+    stageTaskTemplateForm.ownerRoleCode = taskOwnerRoleOptions.value[0] || 'ASSISTANT'
+    stageTaskTemplateForm.defaultDueDays = null
+    stageTaskTemplateForm.fieldSchemaJsonRaw = '{}'
+    stageTaskTemplateForm.enabled = true
+  }
+  stageTaskTemplateFormVisible.value = true
+}
+
+async function saveStageTaskTemplate() {
+  let parsedSchema: Record<string, unknown> = {}
+  try {
+    parsedSchema = JSON.parse(stageTaskTemplateForm.fieldSchemaJsonRaw || '{}')
+  } catch {
+    alert('浠诲姟瀛楁 JSON 鏍煎紡閿欒')
+    return
+  }
+  const payload: Partial<StageTaskTemplateDictItem> = {
+    mainStatusCode: stageTaskTemplateForm.mainStatusCode,
+    taskCode: stageTaskTemplateForm.taskCode,
+    taskName: stageTaskTemplateForm.taskName || stageTaskTemplateForm.taskCode,
+    taskType: stageTaskTemplateForm.taskType,
+    taskCategory: stageTaskTemplateForm.taskCategory || 'GENERAL',
+    requiredFlag: stageTaskTemplateForm.requiredFlag,
+    sortNo: Number(stageTaskTemplateForm.sortNo || 0),
+    ownerRoleCode: stageTaskTemplateForm.ownerRoleCode,
+    defaultDueDays: stageTaskTemplateForm.defaultDueDays,
+    fieldSchemaJson: parsedSchema,
+    enabled: stageTaskTemplateForm.enabled,
+  }
+  try {
+    if (editingStageTaskTemplate.value) {
+      await dictApi.updateStageTaskTemplate(stageTaskTemplateForm.mainStatusCode, stageTaskTemplateForm.taskCode, payload)
+    } else {
+      await dictApi.createStageTaskTemplate(payload)
+    }
+    stageTaskTemplateFormVisible.value = false
+    await loadNewStageDicts()
+  } catch {
+    stageTaskTemplateFormVisible.value = false
+  }
+}
+
+function openTransitionRuleForm(item?: TransitionRuleDictItem) {
+  editingTransitionRule.value = item || null
+  if (item) {
+    transitionRuleForm.fromMainStatusCode = item.fromMainStatusCode
+    transitionRuleForm.toMainStatusCode = item.toMainStatusCode
+    transitionRuleForm.blockMode = item.blockMode
+    transitionRuleForm.requiredTaskCodesRaw = (item.requiredTaskCodes || []).join(', ')
+    transitionRuleForm.requiredFieldRulesRaw = JSON.stringify(item.requiredFieldRules || [], null, 2)
+    transitionRuleForm.messageTemplate = item.messageTemplate || ''
+    transitionRuleForm.enabled = !!item.enabled
+  } else {
+    transitionRuleForm.fromMainStatusCode = mainStatusOptions.value[0]?.code || ''
+    transitionRuleForm.toMainStatusCode = mainStatusOptions.value[1]?.code || mainStatusOptions.value[0]?.code || ''
+    transitionRuleForm.blockMode = 'NONE'
+    transitionRuleForm.requiredTaskCodesRaw = ''
+    transitionRuleForm.requiredFieldRulesRaw = '[]'
+    transitionRuleForm.messageTemplate = ''
+    transitionRuleForm.enabled = true
+  }
+  transitionRuleFormVisible.value = true
+}
+
+async function saveTransitionRule() {
+  let parsedRules: Array<Record<string, unknown>> = []
+  try {
+    const parsed = JSON.parse(transitionRuleForm.requiredFieldRulesRaw || '[]')
+    parsedRules = Array.isArray(parsed) ? parsed : []
+  } catch {
+    alert('瀛楁瑙勫垯 JSON 鏍煎紡閿欒')
+    return
+  }
+  const payload: Partial<TransitionRuleDictItem> = {
+    fromMainStatusCode: transitionRuleForm.fromMainStatusCode,
+    toMainStatusCode: transitionRuleForm.toMainStatusCode,
+    blockMode: transitionRuleForm.blockMode,
+    requiredTaskCodes: transitionRuleForm.requiredTaskCodesRaw
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean),
+    requiredFieldRules: parsedRules,
+    messageTemplate: transitionRuleForm.messageTemplate,
+    enabled: transitionRuleForm.enabled,
+  }
+  try {
+    if (editingTransitionRule.value) {
+      await dictApi.updateTransitionRule(transitionRuleForm.fromMainStatusCode, transitionRuleForm.toMainStatusCode, payload)
+    } else {
+      await dictApi.createTransitionRule(payload)
+    }
+    transitionRuleFormVisible.value = false
+    await loadNewStageDicts()
+  } catch {
+    transitionRuleFormVisible.value = false
+  }
+}
+
+function parseImportPayloadOrAlert(): Record<string, unknown> | null {
+  try {
+    const parsed = JSON.parse(dictIoForm.payloadRaw || '{}')
+    if (!parsed || typeof parsed !== 'object') {
+      alert('瀵煎叆 payload 蹇呴』鏄?JSON 瀵硅薄')
+      return null
+    }
+    return parsed as Record<string, unknown>
+  } catch {
+    alert('瀵煎叆 payload JSON 鏍煎紡閿欒')
+    return null
+  }
+}
+
+async function handleExportDicts() {
+  try {
+    const data = await dictApi.exportDicts(dictIoForm.dictTypes)
+    dictIoForm.payloadRaw = JSON.stringify(data.payload, null, 2)
+    dictIoResult.fileHash = data.fileHash || ''
+    dictIoResult.currentPayloadHash = await hashPayloadObject(data.payload)
+    dictIoResult.resultRaw = JSON.stringify(data, null, 2)
+  } catch (err: any) {
+    dictIoResult.resultRaw = JSON.stringify({ error: err?.message || 'export failed' }, null, 2)
+  }
+}
+
+async function handleValidateImport() {
+  const payload = parseImportPayloadOrAlert()
+  if (!payload) return
+  try {
+    dictIoResult.currentPayloadHash = await hashPayloadObject(payload)
+    const data = await dictApi.validateDictImport(payload as any, dictIoForm.mode)
+    dictIoResult.confirmToken = data.confirmToken || ''
+    dictIoResult.confirmTokenExpiresAt = data.confirmTokenExpiresAt || ''
+    dictIoResult.validatedPayloadHash = dictIoResult.currentPayloadHash
+    if (data.confirmToken) {
+      dictIoForm.confirmToken = data.confirmToken
+    }
+    dictIoResult.resultRaw = JSON.stringify(data, null, 2)
+  } catch (err: any) {
+    dictIoResult.resultRaw = JSON.stringify({ error: err?.message || '鏍￠獙澶辫触' }, null, 2)
+  }
+}
+
+async function handleCommitImport() {
+  const payload = parseImportPayloadOrAlert()
+  if (!payload) return
+  dictIoResult.currentPayloadHash = await hashPayloadObject(payload)
+  if (!dictIoForm.confirmToken.trim()) {
+    alert('璇峰厛鎵ц鏍￠獙骞惰幏鍙栫‘璁や护鐗?')
+    return
+  }
+  if (dictIoResult.validatedPayloadHash && dictIoResult.currentPayloadHash && dictIoResult.validatedPayloadHash !== dictIoResult.currentPayloadHash) {
+    alert('褰撳墠鏁版嵁鍖呬笌鏈€杩戜竴娆℃牎楠屼笉涓€鑷达紝璇烽噸鏂版牎楠屽悗鍐嶆彁浜?')
+    return
+  }
+  if (dictIoForm.mode === 'FORCE_BASELINE') {
+    const confirmed = confirm('褰撳墠妯″紡涓?FORCE_BASELINE锛屽彲鑳借鐩栧熀绾块厤缃€傜‘璁ょ户缁彁浜ゅ悧锛?')
+    if (!confirmed) return
+  }
+  try {
+    const data = await dictApi.commitDictImport(payload as any, dictIoForm.confirmToken.trim(), dictIoForm.mode)
+    dictIoResult.importBatchId = data.importBatchId || ''
+    if (data.importBatchId) {
+      dictIoForm.batchId = data.importBatchId
+      try {
+        const batch = await dictApi.getDictImportBatch(data.importBatchId)
+        dictIoResult.importBatchStatus = batch.status || ''
+        dictIoResult.importBatchStatusClass = mapBatchStatusClass(batch.status || '')
+      } catch {
+        dictIoResult.importBatchStatus = ''
+        dictIoResult.importBatchStatusClass = 'disabled'
+      }
+    }
+    // Commit 鎴愬姛鍚庢竻绌?confirmToken锛岄伩鍏嶈澶嶇敤鏃ф牎楠屼护鐗?'
+    dictIoForm.confirmToken = ''
+    dictIoResult.confirmToken = ''
+    dictIoResult.confirmTokenExpiresAt = ''
+    dictIoResult.validatedPayloadHash = ''
+    dictIoResult.resultRaw = JSON.stringify(data, null, 2)
+    await Promise.all([loadNewStageDicts(), loadCaseStatusDicts()])
+  } catch (err: any) {
+    dictIoResult.resultRaw = JSON.stringify({ error: err?.message || '鎻愪氦澶辫触' }, null, 2)
+  }
+}
+
+async function handleQueryImportBatch() {
+  const batchId = dictIoForm.batchId.trim()
+  if (!batchId) {
+    alert('璇疯緭鍏ュ鍏ユ壒娆?ID')
+    return
+  }
+  try {
+    const data = await dictApi.getDictImportBatch(batchId)
+    dictIoResult.importBatchStatus = data.status || ''
+    dictIoResult.importBatchStatusClass = mapBatchStatusClass(data.status || '')
+    dictIoResult.resultRaw = JSON.stringify(data, null, 2)
+  } catch (err: any) {
+    dictIoResult.resultRaw = JSON.stringify({ error: err?.message || 'query batch failed' }, null, 2)
+  }
+}
+
+function triggerPayloadFileSelect() {
+  payloadFileInputRef.value?.click()
+}
+
+async function handlePayloadFileSelected(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const text = await file.text()
+    JSON.parse(text)
+    dictIoForm.payloadRaw = text
+    dictIoResult.currentPayloadHash = await hashPayloadObject(JSON.parse(text))
+  } catch {
+    alert('閫夋嫨鐨勬枃浠朵笉鏄湁鏁?JSON')
+  } finally {
+    input.value = ''
+  }
+}
+
+function downloadPayloadFile() {
+  const content = dictIoForm.payloadRaw.trim()
+  if (!content) {
+    alert('褰撳墠娌℃湁鍙笅杞界殑 payload')
+    return
+  }
+  try {
+    JSON.parse(content)
+  } catch {
+    alert('褰撳墠 payload 涓嶆槸鏈夋晥 JSON锛屾棤娉曚笅杞?')
+    return
+  }
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `dict_payload_${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+// 鈹€鈹€鈹€ 闃舵 鈹€鈹€鈹€
+const stages = ref<StageDictItem[]>([])
+const stageFormVisible = ref(false)
+const editingStage = ref<StageDictItem | null>(null)
+const stageForm = reactive({
+  code: '', name: '', icon: '', description: '',
+  stageGroup: 'PRE_LITIGATION' as StageGroup,
+  isEntryPoint: true,
+  battleCenterFocus: '', statisticsGroup: '',
+  taskTemplatesRaw: '',
+})
+
+function openStageForm(stage?: StageDictItem) {
+  editingStage.value = stage || null
+  if (stage) {
+    stageForm.code = stage.code
+    stageForm.name = stage.name
+    stageForm.icon = stage.icon
+    stageForm.description = stage.description
+    stageForm.stageGroup = stage.stageGroup
+    stageForm.isEntryPoint = stage.isEntryPoint
+    stageForm.battleCenterFocus = stage.battleCenterFocus
+    stageForm.statisticsGroup = stage.statisticsGroup
+    stageForm.taskTemplatesRaw = stage.defaultTaskTemplates.join(', ')
+  } else {
+    stageForm.code = ''; stageForm.name = ''; stageForm.icon = '馃敼'; stageForm.description = ''
+    stageForm.stageGroup = 'PRE_LITIGATION'; stageForm.isEntryPoint = true
+    stageForm.battleCenterFocus = ''; stageForm.statisticsGroup = ''
+    stageForm.taskTemplatesRaw = ''
+  }
+  stageFormVisible.value = true
+}
+
+async function saveStage() {
+  const templates = stageForm.taskTemplatesRaw.split(',').map(s => s.trim()).filter(Boolean)
+  const payload: Partial<StageDictItem> = {
+    code: stageForm.code,
+    name: stageForm.name,
+    icon: stageForm.icon,
+    description: stageForm.description,
+    stageGroup: stageForm.stageGroup,
+    isEntryPoint: stageForm.isEntryPoint,
+    battleCenterFocus: stageForm.battleCenterFocus,
+    statisticsGroup: stageForm.statisticsGroup,
+    defaultTaskTemplates: templates,
+  }
+  try {
+    if (editingStage.value) {
+      await dictApi.updateStage(stageForm.code, payload)
+    } else {
+      await dictApi.createStage(payload)
+    }
+    stageFormVisible.value = false
+    await loadStages()
+  } catch (e: any) {
+    // 鍚庣鏈氨缁椂锛屾湰鍦版ā鎷?'
+    if (editingStage.value) {
+      const found = stages.value.find(s => s.code === stageForm.code)
+      if (found) Object.assign(found, payload)
+    } else {
+      stages.value.push({
+        ...payload,
+        id: crypto.randomUUID(),
+        sortOrder: stages.value.length * 10 + 10,
+        tags: [],
+        status: 'ENABLED',
+        builtIn: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as StageDictItem)
+    }
+    stageFormVisible.value = false
+  }
+}
+
+async function toggleStageStatus(stage: StageDictItem, status: DictItemStatus) {
+  try {
+    await dictApi.updateStageStatus(stage.code, status)
+    stage.status = status
+  } catch {
+    stage.status = status
+  }
+}
+
+// 鈹€鈹€鈹€ 浜嬮」 鈹€鈹€鈹€
+const mainMatters = ref<MainMatterDictItem[]>([])
+const subMatters = ref<SubMatterDictItem[]>([])
+
+const mainMatterFormVisible = ref(false)
+const editingMainMatter = ref<MainMatterDictItem | null>(null)
+const CASE_TYPE_LABELS: Record<string, string> = {
+  FULL_PROCESS: '鍏ㄦ祦绋嬩唬鐞嗘浠?',
+  SINGLE_MATTER: '鍗曚竴浜嬮」妗堜欢',
+}
+const mainMatterForm = reactive({
+  code: '', name: '', icon: '', description: '',
+  groupCode: 'PROPERTY', defaultSubCodes: [] as string[],
+  applicableCaseTypes: ['*'] as string[],
+})
+
+const subMatterFormVisible = ref(false)
+const editingSubMatter = ref<SubMatterDictItem | null>(null)
+const subMatterForm = reactive({ code: '', name: '', description: '' })
+
+function getSubMatterName(code: string): string {
+  return subMatters.value.find(s => s.code === code)?.name || code
+}
+
+const filteredMainMatters = computed(() => {
+  if (selectedTreeRoot.value !== 'MATTER') return mainMatters.value
+  if (selectedTreeChildKey.value === 'ALL' || selectedTreeChildKey.value === 'MAIN_MATTER') return mainMatters.value
+  return []
+})
+
+const filteredSubMatters = computed(() => {
+  if (selectedTreeRoot.value !== 'MATTER') return subMatters.value
+  if (selectedTreeChildKey.value === 'ALL' || selectedTreeChildKey.value === 'SUB_MATTER') return subMatters.value
+  return []
+})
+
+function openMainMatterForm(item?: MainMatterDictItem) {
+  editingMainMatter.value = item || null
+  if (item) {
+    mainMatterForm.code = item.code; mainMatterForm.name = item.name
+    mainMatterForm.icon = item.icon; mainMatterForm.description = item.description
+    mainMatterForm.groupCode = item.groupCode; mainMatterForm.defaultSubCodes = [...item.defaultSubCodes]
+    mainMatterForm.applicableCaseTypes = item.applicableCaseTypes?.length ? [...item.applicableCaseTypes] : ['*']
+  } else {
+    mainMatterForm.code = ''; mainMatterForm.name = ''; mainMatterForm.icon = '馃搵'
+    mainMatterForm.description = ''; mainMatterForm.groupCode = 'PROPERTY'; mainMatterForm.defaultSubCodes = []
+    mainMatterForm.applicableCaseTypes = ['*']
+  }
+  mainMatterFormVisible.value = true
+}
+
+async function saveMainMatter() {
+  const gl = MATTER_GROUP_LABELS[mainMatterForm.groupCode as keyof typeof MATTER_GROUP_LABELS] || mainMatterForm.groupCode
+  const payload: Partial<MainMatterDictItem> = {
+    code: mainMatterForm.code,
+    name: mainMatterForm.name,
+    icon: mainMatterForm.icon,
+    description: mainMatterForm.description,
+    groupCode: mainMatterForm.groupCode,
+    groupLabel: gl,
+    defaultSubCodes: mainMatterForm.defaultSubCodes,
+    applicableCaseTypes: mainMatterForm.applicableCaseTypes.length ? mainMatterForm.applicableCaseTypes : ['*'],
+  }
+  try {
+    if (editingMainMatter.value) {
+      await dictApi.updateMainMatter(mainMatterForm.code, payload)
+    } else {
+      await dictApi.createMainMatter(payload)
+    }
+    mainMatterFormVisible.value = false
+    await loadMatters()
+  } catch {
+    if (editingMainMatter.value) {
+      const found = mainMatters.value.find(m => m.code === mainMatterForm.code)
+      if (found) Object.assign(found, payload)
+    } else {
+      mainMatters.value.push({
+        ...payload,
+        id: crypto.randomUUID(),
+        sortOrder: mainMatters.value.length * 10 + 10,
+        applicableCaseTypes: payload.applicableCaseTypes || ['*'],
+        status: 'ENABLED',
+        builtIn: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as MainMatterDictItem)
+    }
+    mainMatterFormVisible.value = false
+  }
+}
+
+async function toggleMainMatterStatus(item: MainMatterDictItem, status: DictItemStatus) {
+  try { await dictApi.updateMainMatterStatus(item.code, status) } catch { /* fallback */ }
+  item.status = status
+}
+
+function openSubMatterForm(item?: SubMatterDictItem) {
+  editingSubMatter.value = item || null
+  if (item) {
+    subMatterForm.code = item.code; subMatterForm.name = item.name; subMatterForm.description = item.description
+  } else {
+    subMatterForm.code = ''; subMatterForm.name = ''; subMatterForm.description = ''
+  }
+  subMatterFormVisible.value = true
+}
+
+async function saveSubMatter() {
+  const payload: Partial<SubMatterDictItem> = {
+    code: subMatterForm.code,
+    name: subMatterForm.name,
+    description: subMatterForm.description,
+  }
+  try {
+    if (editingSubMatter.value) {
+      await dictApi.updateSubMatter(subMatterForm.code, payload)
+    } else {
+      await dictApi.createSubMatter(payload)
+    }
+    subMatterFormVisible.value = false
+    await loadMatters()
+  } catch {
+    if (editingSubMatter.value) {
+      const found = subMatters.value.find(s => s.code === subMatterForm.code)
+      if (found) Object.assign(found, payload)
+    } else {
+      subMatters.value.push({
+        ...payload,
+        id: crypto.randomUUID(),
+        sortOrder: subMatters.value.length * 10 + 10,
+        status: 'ENABLED',
+        builtIn: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as SubMatterDictItem)
+    }
+    subMatterFormVisible.value = false
+  }
+}
+
+async function toggleSubMatterStatus(item: SubMatterDictItem, status: DictItemStatus) {
+  try { await dictApi.updateSubMatterStatus(item.code, status) } catch { /* fallback */ }
+  item.status = status
+}
+
+// 鈹€鈹€鈹€ 璐骇 鈹€鈹€鈹€
+const propertyTree = ref<PropertyDictItem[]>([])
+const propertyFormVisible = ref(false)
+const editingProperty = ref<PropertyDictItem | null>(null)
+const propertyForm = reactive({
+  code: '', name: '', icon: '', description: '',
+  level: 1 as 1 | 2, parentCode: null as string | null,
+  isCommon: false,
+})
+
+const filteredPropertyTree = computed(() => {
+  if (selectedTreeRoot.value !== 'PROPERTY' || selectedTreeChildKey.value === 'ALL') return propertyTree.value
+  if (selectedTreeChildKey.value === 'PROPERTY_L1') {
+    return propertyTree.value.map((item) => ({ ...item, children: [] as PropertyDictItem[] })) as PropertyDictItem[]
+  }
+  if (selectedTreeChildKey.value === 'PROPERTY_L2') {
+    return propertyTree.value
+      .filter((item) => (item.children?.length || 0) > 0)
+      .map((item) => ({ ...item, children: item.children || [] })) as PropertyDictItem[]
+  }
+  return propertyTree.value
+})
+
+function openPropertyForm(level: 1 | 2, parentCode?: string) {
+  editingProperty.value = null
+  propertyForm.code = ''; propertyForm.name = ''; propertyForm.icon = level === 1 ? '馃摝' : ''
+  propertyForm.description = ''; propertyForm.level = level
+  propertyForm.parentCode = parentCode || null; propertyForm.isCommon = false
+  propertyFormVisible.value = true
+}
+
+function openPropertyEditForm(item: PropertyDictItem) {
+  editingProperty.value = item
+  propertyForm.code = item.code; propertyForm.name = item.name
+  propertyForm.icon = item.icon; propertyForm.description = item.description
+  propertyForm.level = item.level; propertyForm.parentCode = item.parentCode
+  propertyForm.isCommon = item.isCommon
+  propertyFormVisible.value = true
+}
+
+async function saveProperty() {
+  const payload: Partial<PropertyDictItem> = {
+    code: propertyForm.code,
+    name: propertyForm.name,
+    icon: propertyForm.icon,
+    description: propertyForm.description,
+    level: propertyForm.level,
+    parentCode: propertyForm.parentCode,
+    isCommon: propertyForm.isCommon,
+  }
+  try {
+    if (editingProperty.value) {
+      await dictApi.updateProperty(propertyForm.code, payload)
+    } else {
+      await dictApi.createProperty(payload)
+    }
+    propertyFormVisible.value = false
+    await loadProperties()
+  } catch {
+    if (editingProperty.value) {
+      // 鎵惧埌骞舵洿鏂?'
+      for (const l1 of propertyTree.value) {
+        if (l1.code === propertyForm.code) { Object.assign(l1, payload); break }
+        const ch = l1.children?.find(c => c.code === propertyForm.code)
+        if (ch) { Object.assign(ch, payload); break }
+      }
+    } else {
+      const newItem = {
+        ...payload,
+        id: crypto.randomUUID(),
+        sortOrder: 999,
+        status: 'ENABLED' as DictItemStatus,
+        builtIn: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as PropertyDictItem
+      if (payload.level === 1) {
+        newItem.children = []
+        propertyTree.value.push(newItem)
+      } else if (payload.parentCode) {
+        const parent = propertyTree.value.find(l1 => l1.code === payload.parentCode)
+        if (parent) {
+          if (!parent.children) parent.children = []
+          parent.children.push(newItem)
+        }
+      }
+    }
+    propertyFormVisible.value = false
+  }
+}
+
+async function togglePropertyStatus(item: PropertyDictItem, status: DictItemStatus) {
+  try { await dictApi.updatePropertyStatus(item.code, status) } catch { /* fallback */ }
+  item.status = status
+}
+
+// 鈹€鈹€鈹€ 绾跨储 鈹€鈹€鈹€
+const clueItems = ref<ClueDictItem[]>([])
+const clueFormVisible = ref(false)
+const editingClue = ref<ClueDictItem | null>(null)
+
+const filteredClueItems = computed(() => {
+  if (selectedTreeRoot.value !== 'CLUE' || selectedTreeChildKey.value === 'ALL') return clueItems.value
+  return clueItems.value.filter((item) => (item.sourceCategory || 'OTHER') === selectedTreeChildKey.value)
+})
+const clueForm = reactive({
+  code: '', name: '', icon: '', description: '',
+  sourceCategory: 'LAWYER', convertTarget: null as string | null,
+  clueCategory: '', propertyCode: '', detailSchemaText: '',
+  isCommon: false,
+})
+
+function openClueForm(item?: ClueDictItem) {
+  editingClue.value = item || null
+  if (item) {
+    clueForm.code = item.code; clueForm.name = item.name; clueForm.icon = item.icon
+    clueForm.description = item.description; clueForm.sourceCategory = item.sourceCategory
+    clueForm.convertTarget = item.convertTarget; clueForm.isCommon = item.isCommon
+    clueForm.clueCategory = item.clueCategory || ''
+    clueForm.propertyCode = item.propertyCode || ''
+    clueForm.detailSchemaText = item.detailSchemaJson ? JSON.stringify(item.detailSchemaJson, null, 2) : ''
+  } else {
+    clueForm.code = ''; clueForm.name = ''; clueForm.icon = '馃敼'
+    clueForm.description = ''; clueForm.sourceCategory = 'LAWYER'
+    clueForm.convertTarget = null; clueForm.isCommon = false
+    clueForm.clueCategory = ''; clueForm.propertyCode = ''; clueForm.detailSchemaText = ''
+  }
+  clueFormVisible.value = true
+}
+
+async function saveClue() {
+  let parsedSchema: Record<string, unknown> | null = null
+  if (clueForm.detailSchemaText.trim()) {
+    try {
+      parsedSchema = JSON.parse(clueForm.detailSchemaText)
+    } catch {
+      alert('瀛楁 Schema 涓嶆槸鏈夋晥 JSON锛岃妫€鏌ュ悗鍐嶄繚瀛?')
+      return
+    }
+  }
+  const payload: Partial<ClueDictItem> = {
+    code: clueForm.code,
+    name: clueForm.name,
+    icon: clueForm.icon,
+    description: clueForm.description,
+    sourceCategory: clueForm.sourceCategory,
+    convertTarget: clueForm.convertTarget,
+    clueCategory: clueForm.clueCategory || null,
+    propertyCode: clueForm.convertTarget === 'PROPERTY' ? (clueForm.propertyCode || null) : null,
+    detailSchemaJson: parsedSchema,
+    isCommon: clueForm.isCommon,
+  }
+  try {
+    if (editingClue.value) {
+      await dictApi.updateClue(clueForm.code, payload)
+    } else {
+      await dictApi.createClue(payload)
+    }
+    clueFormVisible.value = false
+    await loadClues()
+  } catch {
+    if (editingClue.value) {
+      const found = clueItems.value.find(c => c.code === clueForm.code)
+      if (found) Object.assign(found, payload)
+    } else {
+      clueItems.value.push({
+        ...payload,
+        id: crypto.randomUUID(),
+        sortOrder: clueItems.value.length * 10 + 10,
+        status: 'ENABLED',
+        builtIn: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      } as ClueDictItem)
+    }
+    clueFormVisible.value = false
+  }
+}
+
+async function toggleClueStatus(item: ClueDictItem, status: DictItemStatus) {
+  try { await dictApi.updateClueStatus(item.code, status) } catch { /* fallback */ }
+  item.status = status
+}
+
+
+// 鈹€鈹€鈹€ 韬唤涓庤鑹插瓧鍏?鈹€鈹€鈹€
+const personTypes = ref<IdentityDictItem[]>([])
+
+const personTypeFormVisible = ref(false)
+const editingPersonType = ref<IdentityDictItem | null>(null)
+const personTypeForm = reactive({ code: '', name: '', description: '' })
+
+function openPersonTypeForm(item?: IdentityDictItem) {
+  editingPersonType.value = item || null
+  if (item) {
+    personTypeForm.code = item.code
+    personTypeForm.name = item.name
+    personTypeForm.description = item.description || ''
+  } else {
+    personTypeForm.code = ''
+    personTypeForm.name = ''
+    personTypeForm.description = ''
+  }
+  personTypeFormVisible.value = true
+}
+
+async function savePersonType() {
+  const payload: Partial<IdentityDictItem> = {
+    code: personTypeForm.code,
+    name: personTypeForm.name,
+    description: personTypeForm.description,
+  }
+  try {
+    if (editingPersonType.value) {
+      await dictApi.updatePersonType(personTypeForm.code, payload)
+    } else {
+      await dictApi.createPersonType(payload)
+    }
+    personTypeFormVisible.value = false
+    await loadIdentityRoleDicts()
+  } catch {
+    if (editingPersonType.value) {
+      const found = personTypes.value.find(x => x.code === personTypeForm.code)
+      if (found) Object.assign(found, payload)
+    } else {
+      personTypes.value.push({
+        ...payload,
+        sortOrder: personTypes.value.length * 10 + 10,
+        status: 'ENABLED',
+        builtIn: false,
+      } as IdentityDictItem)
+    }
+    personTypeFormVisible.value = false
+  }
+}
+
+async function togglePersonTypeStatus(item: IdentityDictItem, status: DictItemStatus) {
+  try { await dictApi.updatePersonTypeStatus(item.code, status) } catch { /* fallback */ }
+  item.status = status
+}
+
+// 鈹€鈹€鈹€ 閫氱敤 鈹€鈹€鈹€
+function getOverviewCount(tab: DictPanelTab): string {
+  if (!overview.value) return '鈥?'
+  const cat = tab as DictCategory
+  const ov: any = overview.value
+  const keyMap: Record<DictPanelTab, string[]> = {
+    STAGE: ['STAGE', 'stages'],
+    CASE_STATUS: ['CASE_STATUS', 'caseStatus'],
+    MATTER: ['MATTER', 'matters'],
+    PROPERTY: ['PROPERTY', 'properties'],
+    CLUE: ['CLUE', 'clues'],
+    IDENTITY_ROLE: ['IDENTITY_ROLE', 'identityRole'],
+  }
+  const keys = keyMap[tab] || [cat]
+  const o = keys.map(k => ov[k]).find(Boolean)
+  if (o && typeof o.total === 'number' && typeof o.enabled === 'number') {
+    return `${o.enabled}/${o.total}`
+  }
+  if (typeof o === 'number') {
+    return `${o}/${o}`
+  }
+  if (tab === 'IDENTITY_ROLE') {
+    const total = Number(ov.personTypes || 0)
+    if (total > 0) return `${total}/${total}`
+  }
+  return '鈥?'
+}
+
+const dictTreeNodes = computed(() => {
+  return DICT_PANEL_TABS.map((tab) => {
+    let children: Array<{ key: string; label: string; count: number }> = []
+    if (tab.key === 'STAGE') {
+      children = [
+        { key: 'STAGE_ITEMS', label: '闃舵瀹氫箟', count: stages.value.length },
+        { key: 'STAGE_FIELD_SCHEMA', label: '瀛楁 Schema', count: stageFieldSchemas.value.length },
+        { key: 'STAGE_TASK_TEMPLATE', label: '浜嬮」妯℃澘', count: stageTaskTemplates.value.length },
+        { key: 'TRANSITION_RULE', label: '娴佽浆瑙勫垯', count: transitionRules.value.length },
+        { key: 'DICT_IO', label: '瀵煎叆瀵煎嚭', count: 1 },
+      ]
+    } else if (tab.key === 'CASE_STATUS') {
+      children = caseStatusGroups.value.map((group) => ({
+        key: group.dictType,
+        label: CASE_STATUS_DICT_TYPE_LABELS[group.dictType] || group.dictType,
+        count: group.items.length,
+      }))
+    } else if (tab.key === 'MATTER') {
+      children = [
+        { key: 'MAIN_MATTER', label: '涓讳簨椤?', count: mainMatters.value.length },
+        { key: 'SUB_MATTER', label: '瀛愪簨椤?', count: subMatters.value.length },
+      ]
+    } else if (tab.key === 'PROPERTY') {
+      const childCount = propertyTree.value.reduce((sum, item) => sum + (item.children?.length || 0), 0)
+      children = [
+        { key: 'PROPERTY_L1', label: '涓€绾ц储浜?', count: propertyTree.value.length },
+        { key: 'PROPERTY_L2', label: '浜岀骇璐骇', count: childCount },
+      ]
+    } else if (tab.key === 'CLUE') {
+      const grouped: Record<string, number> = {}
+      for (const clue of clueItems.value) {
+        const group = clue.sourceCategory || 'OTHER'
+        grouped[group] = (grouped[group] || 0) + 1
+      }
+      children = Object.entries(grouped).map(([key, count]) => ({
+        key,
+        label: CLUE_SOURCE_LABELS[key as ClueSourceCategory] || key,
+        count,
+      }))
+    } else if (tab.key === 'IDENTITY_ROLE') {
+      children = [
+        { key: 'PERSON_TYPE', label: '浜哄憳绫诲瀷', count: personTypes.value.length },
+      ]
+    }
+
+    return {
+      ...tab,
+      count: getOverviewCount(tab.key),
+      children,
+    }
+  })
+})
+
+const selectedTreePath = computed(() => {
+  if (selectedTreeRoot.value === 'ALL') return '鍏ㄩ儴鍒嗙被'
+  const node = dictTreeNodes.value.find((item) => item.key === selectedTreeRoot.value)
+  if (!node) return '鍏ㄩ儴鍒嗙被'
+  if (selectedTreeChildKey.value === 'ALL') return node.label
+  if (selectedTreeRoot.value === 'STAGE' && selectedTreeChildKey.value === 'STAGE_ITEMS' && currentStageCode.value && currentStageName.value) {
+    return `${node.label} / 闃舵瀹氫箟 / ${currentStageName.value}`
+  }
+  const child = node.children.find((item) => item.key === selectedTreeChildKey.value)
+  return child ? `${node.label} / ${child.label}` : node.label
+})
+
+function countEnabledDisabled<T>(items: T[], enabledResolver: (item: T) => boolean) {
+  const total = items.length
+  let enabled = 0
+  for (const item of items) {
+    if (enabledResolver(item)) enabled += 1
+  }
+  return { total, enabled, disabled: Math.max(0, total - enabled) }
+}
+
+const currentTreeMetrics = computed(() => {
+  if (selectedTreeRoot.value === 'ALL') {
+    const total = dictTreeNodes.value.reduce((sum, node) => sum + node.children.reduce((childSum, child) => childSum + child.count, 0), 0)
+    return { total, enabled: total, disabled: 0, note: '娴忚鍏ㄩ儴瀛楀吀鍩熶笌瀛愮被銆?' }
+  }
+
+  if (selectedTreeRoot.value === 'STAGE') {
+    if (selectedTreeChildKey.value === 'STAGE_FIELD_SCHEMA') {
+      const stats = countEnabledDisabled(filteredStageFieldSchemas.value, (item) => !!item.enabled)
+      return { ...stats, note: '鐢ㄤ簬瀹氫箟闃舵涓氬姟瀛楁缁撴瀯銆?' }
+    }
+    if (selectedTreeChildKey.value === 'STAGE_TASK_TEMPLATE') {
+      const stats = countEnabledDisabled(filteredStageTaskTemplates.value, (item) => !!item.enabled)
+      return { ...stats, note: '鐢ㄤ簬瀹氫箟闃舵榛樿浠诲姟妯℃澘銆?' }
+    }
+    if (selectedTreeChildKey.value === 'TRANSITION_RULE') {
+      const stats = countEnabledDisabled(filteredTransitionRules.value, (item) => !!item.enabled)
+      return { ...stats, note: '鐢ㄤ簬瀹氫箟涓荤姸鎬佷箣闂寸殑娴佽浆瑙勫垯銆?' }
+    }
+    if (selectedTreeChildKey.value === 'DICT_IO') {
+      return { total: 1, enabled: 1, disabled: 0, note: '鐢ㄤ簬瀛楀吀蹇収瀵煎叆銆佸鍑哄拰鎵规鏍￠獙銆?' }
+    }
+    const stats = countEnabledDisabled(stages.value, (item) => (item.status || 'ENABLED') === 'ENABLED')
+    return { ...stats, note: '闃舵瀹氫箟妗堜欢涓绘祦绋嬮鏋躲€?' }
+  }
+
+  if (selectedTreeRoot.value === 'CASE_STATUS') {
+    const items = filteredCaseStatusGroups.value.flatMap((group) => group.items)
+    const stats = countEnabledDisabled(items, (item) => item.status === 'ENABLED')
+    return { ...stats, note: '鍥㈤槦鍐呴儴鎵垮姙鐘舵€侊紝鍜屾浠堕樁娈垫浜ゃ€?' }
+  }
+
+  if (selectedTreeRoot.value === 'MATTER') {
+    if (selectedTreeChildKey.value === 'SUB_MATTER') {
+      const stats = countEnabledDisabled(filteredSubMatters.value, (item) => item.status === 'ENABLED')
+      return { ...stats, note: '闄勫睘浜嬮」鐢ㄤ簬鎼厤涓讳簨椤规墽琛屻€?' }
+    }
+    const matterItems = selectedTreeChildKey.value === 'MAIN_MATTER'
+      ? filteredMainMatters.value
+      : [...filteredMainMatters.value, ...filteredSubMatters.value]
+    const stats = countEnabledDisabled(matterItems, (item) => item.status === 'ENABLED')
+    return { ...stats, note: '浜嬮」瀛楀吀鎵胯浇鍙鎵樹笟鍔″崟鍏冧笌闄勫睘鍔ㄤ綔銆?' }
+  }
+
+  if (selectedTreeRoot.value === 'PROPERTY') {
+    const items = filteredPropertyTree.value.flatMap((item) => [item, ...(item.children || [])])
+    const stats = countEnabledDisabled(items, (item) => item.status === 'ENABLED')
+    return { ...stats, note: '璐骇瀛楀吀浠ヤ竴绾х被鍜屼簩绾х粏鍒嗙粍缁囥€?' }
+  }
+
+  if (selectedTreeRoot.value === 'CLUE') {
+    const stats = countEnabledDisabled(filteredClueItems.value, (item) => item.status === 'ENABLED')
+    return { ...stats, note: '绾跨储瀛楀吀瀹氫箟璋冩煡鍏ュ彛涓庡彲杞寲鐩爣銆?' }
+  }
+
+  if (selectedTreeRoot.value === 'IDENTITY_ROLE') {
+    const stats = countEnabledDisabled(personTypes.value, (item) => item.status === 'ENABLED')
+    return { ...stats, note: '浜哄憳绫诲瀷鐢ㄤ簬瀹氫箟鍙備笌涓讳綋韬唤銆?' }
+  }
+
+  return { total: 0, enabled: 0, disabled: 0, note: '褰撳墠鐩綍鏆傛棤鏁版嵁銆?' }
+})
+
+const currentTreeActionHints = computed(() => {
+  if (selectedTreeRoot.value === 'ALL') {
+    return ['浠庡乏渚ч€夋嫨鐖剁被鎴栧瓙绫伙紝缂╁皬宸ヤ綔鑼冨洿銆?', '浼樺厛澶勭悊鐘舵€佸紓甯告垨鍋滅敤椤硅緝澶氱殑瀛楀吀鍩熴€?']
+  }
+  if (selectedTreeRoot.value === 'STAGE') {
+    return ['浼樺厛鏍￠獙闃舵缂栫爜绋冲畾鎬э紝閬垮厤鎶曚骇鍚庡彉鏇寸紪鐮併€?', '瀛楁 Schema銆佷簨椤规ā鏉裤€侀棬鎺ц鍒欏缓璁寜闃舵椤哄簭缁存姢銆?']
+  }
+  if (selectedTreeRoot.value === 'CASE_STATUS') {
+    return ['鍏堢粺涓€鐘舵€佸懡鍚嶏紝鍐嶅鐞嗘槧灏勫叧绯汇€?', '閬垮厤鍚屼箟鐘舵€侀噸澶嶅畾涔夈€?']
+  }
+  if (selectedTreeRoot.value === 'MATTER') {
+    return ['鍏堢淮鎶や富浜嬮」锛屽啀琛ラ綈鎺ㄨ崘闄勫睘浜嬮」銆?', '閫傜敤妗堝瀷寤鸿淇濇寔鍙ｅ緞涓€鑷淬€?']
+  }
+  if (selectedTreeRoot.value === 'PROPERTY') {
+    return ['涓€绾х被璐熻矗鎶借薄鍒嗙被锛屼簩绾х被璐熻矗鍏蜂綋璧勪骇绫诲瀷銆?', '鏂板浜岀骇绫诲墠鍏堢‘璁ょ埗绾ф槸鍚﹀凡瀛樺湪銆?']
+  }
+  if (selectedTreeRoot.value === 'CLUE') {
+    return ['绾跨储鏉ユ簮鍒嗙被搴斾笌璋冩煡鍔ㄤ綔涓€鑷淬€?', '娑夊強璐骇杞寲鏃跺悓姝ユ鏌?propertyCode 鏄犲皠銆?']
+  }
+  if (selectedTreeRoot.value === 'IDENTITY_ROLE') {
+    return ['淇濇寔浜哄憳绫诲瀷鍛藉悕绠€娲佺ǔ瀹氥€?', '閬垮厤鎶婃浠惰鑹蹭笌浜哄憳韬唤娣风敤銆?']
+  }
+  return []
+})
+
+const selectedDetailCard = computed(() => {
+  if (!selectedDetail.value) return null
+  const { kind, item } = selectedDetail.value
+  if (kind === 'STAGE') {
+    const requiredTasks = getStageRequiredTaskItems(item.code)
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[(item.status || 'ENABLED') as DictItemStatus] || item.status || 'ENABLED',
+      fields: [
+        { label: '闃舵缁?', value: STAGE_GROUP_LABELS[(item.stageGroup || 'PRE_LITIGATION') as StageGroup] || item.stageGroup || '鈥?' },
+        { label: '缁熻缁?', value: item.statisticsGroup || '鈥?' },
+        { label: '鍙帴鍏?', value: item.isEntryPoint ? '鏄?' : '鍚?' },
+        { label: '鍑嗗叆浠诲姟鏁?', value: String(requiredTasks.length) },
+        { label: '浠诲姟鏉ユ簮', value: requiredTasks.length ? Array.from(new Set(requiredTasks.flatMap((task) => task.sources))).map((source) => STAGE_TASK_SOURCE_LABELS[source]).join(' / ') : '鈥?' },
+        { label: '浠诲姟棰勮', value: getStageRequiredTaskSummary(item.code, 2) },
+      ],
+      description: item.description || item.battleCenterFocus || '褰撳墠闃舵鏈～鍐欓澶栬鏄庛€?',
+    }
+  }
+  if (kind === 'STAGE_FIELD_SCHEMA') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: getMainStatusLabel(item.mainStatusCode),
+      subtitle: `Schema v${item.schemaVersion}`,
+      status: item.enabled ? '鍚敤' : '鍋滅敤',
+      fields: [
+        { label: '瀛楁鏁?', value: String(item.fieldSchemaJson?.fields?.length || 0) },
+        { label: '鏉ユ簮', value: item.builtIn ? '鍐呯疆' : '鑷畾涔?' },
+      ],
+      description: '鐢ㄤ簬鎺у埗褰撳墠闃舵鐨勫瓧娈靛綍鍏ョ粨鏋勩€?',
+    }
+  }
+  if (kind === 'STAGE_TASK_TEMPLATE') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.taskName,
+      subtitle: item.taskCode,
+      status: item.enabled ? '鍚敤' : '鍋滅敤',
+      fields: [
+        { label: '涓荤姸鎬?', value: getMainStatusLabel(item.mainStatusCode) },
+        { label: '绫诲瀷', value: getTaskTypeLabel(item.taskType) },
+        { label: '璐熻矗浜?', value: getTaskOwnerRoleLabel(item.ownerRoleCode) },
+        { label: '蹇呭仛', value: item.requiredFlag ? '鏄?' : '鍚?' },
+      ],
+      description: item.taskCategory || '褰撳墠妯℃澘鏈厤缃换鍔″垎绫昏鏄庛€?',
+    }
+  }
+  if (kind === 'TRANSITION_RULE') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: `${getMainStatusLabel(item.fromMainStatusCode)} 鈫?${getMainStatusLabel(item.toMainStatusCode)}`,
+      subtitle: '娴佽浆瑙勫垯',
+      status: item.enabled ? '鍚敤' : '鍋滅敤',
+      fields: [
+        { label: '闃绘柇妯″紡', value: getBlockModeLabel(item.blockMode) },
+        { label: '蹇呭浠诲姟', value: item.requiredTaskCodes?.length ? item.requiredTaskCodes.join('銆?') : '鈥?' },
+      ],
+      description: item.messageTemplate || '褰撳墠瑙勫垯鏈缃彁绀鸿銆?',
+    }
+  }
+  if (kind === 'CASE_STATUS') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] || item.status,
+      fields: [
+        { label: '瀛楀吀绫诲瀷', value: CASE_STATUS_DICT_TYPE_LABELS[item.dictType as CaseStatusDictType] || item.dictType },
+        { label: '鏄犲皠缂栫爜', value: getCaseStatusMappingLabel(item.mappingCode) },
+      ],
+      description: item.description || '褰撳墠鐘舵€佸瓧鍏搁」鏈～鍐欒鏄庛€?',
+    }
+  }
+  if (kind === 'MAIN_MATTER') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] || item.status,
+      fields: [
+        { label: '鍒嗙粍', value: item.groupLabel || item.groupCode || '鈥?' },
+        { label: '妗堝瀷', value: item.applicableCaseTypes?.join('銆?') || '鍏ㄩ儴' },
+        { label: '鎺ㄨ崘闄勫睘', value: item.defaultSubCodes?.length ? item.defaultSubCodes.map((code: string) => getSubMatterName(code)).join('銆?') : '鈥?' },
+      ],
+      description: item.description || '褰撳墠涓讳簨椤规湭濉啓璇存槑銆?',
+    }
+  }
+  if (kind === 'SUB_MATTER') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] || item.status,
+      fields: [],
+      description: item.description || '褰撳墠闄勫睘浜嬮」鏈～鍐欒鏄庛€?',
+    }
+  }
+  if (kind === 'PROPERTY') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] || item.status,
+      fields: [
+        { label: '灞傜骇', value: item.level === 1 ? '涓€绾х被' : '浜岀骇绫?' },
+        { label: '鐖剁骇', value: item.parentCode || '鈥?' },
+        { label: '甯哥敤椤?', value: item.isCommon ? '鏄?' : '鍚?' },
+      ],
+      description: item.description || '褰撳墠璐骇瀛楀吀椤规湭濉啓璇存槑銆?',
+    }
+  }
+  if (kind === 'CLUE') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] || item.status,
+      fields: [
+        { label: '鏉ユ簮鍒嗙被', value: CLUE_SOURCE_LABELS[item.sourceCategory as ClueSourceCategory] || item.sourceCategory || '鈥?' },
+        { label: '鍙浆鍖?', value: getConvertTargetLabel(item.convertTarget) },
+        { label: '璐骇鏄犲皠', value: item.propertyCode || '鈥?' },
+      ],
+      description: item.description || '褰撳墠绾跨储绫诲瀷鏈～鍐欒鏄庛€?',
+    }
+  }
+  if (kind === 'PERSON_TYPE') {
+    return {
+      kicker: '閫変腑椤硅鎯?',
+      title: item.name,
+      subtitle: item.code,
+      status: DICT_ITEM_STATUS_LABELS[item.status as DictItemStatus] || item.status,
+      fields: [],
+      description: item.description || '褰撳墠浜哄憳绫诲瀷鏈～鍐欒鏄庛€?',
+    }
+  }
+  return null
+})
+
+function formatTime(iso: string): string {
+  if (!iso) return ''
+  return iso.slice(0, 16).replace('T', ' ')
+}
+
+// 鈹€鈹€鈹€ 鏁版嵁鍔犺浇 鈹€鈹€鈹€
+
+async function loadStages() {
+  try {
+    const raw = await dictApi.listStages()
+    const normalized = (raw || []).map((item: any) => ({
+      ...item,
+      status: item?.status || 'ENABLED',
+      defaultTaskTemplates: Array.isArray(item?.defaultTaskTemplates) ? item.defaultTaskTemplates : [],
+      tags: Array.isArray(item?.tags) ? item.tags : [],
+      statisticsGroup: item?.statisticsGroup || '',
+      battleCenterFocus: item?.battleCenterFocus || '',
+      stageGroup: item?.stageGroup || 'PRE_LITIGATION',
+    })) as StageDictItem[]
+    stages.value = normalized.length
+      ? normalized
+      : DEFAULT_STAGE_ITEMS.map((s, i) => ({
+          ...s,
+          id: `builtin-stage-${i}`,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })) as StageDictItem[]
+  } catch {
+    // 鍚庣鏈氨缁紝浣跨敤榛樿鍐呯疆鏁版嵁
+    stages.value = DEFAULT_STAGE_ITEMS.map((s, i) => ({
+      ...s,
+      id: `builtin-stage-${i}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })) as StageDictItem[]
+  }
+}
+
+async function loadCaseStatusDicts() {
+  try {
+    const data = await dictApi.listCaseStatusDict('TEAM_CASE_STATUS')
+    caseStatusItems.value = Array.isArray(data) && data.length
+      ? data
+      : DEFAULT_TEAM_CASE_STATUS_ITEMS.map((item, idx) => ({
+          ...item,
+          id: `builtin-case-status-${idx}`,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })) as CaseStatusDictItem[]
+  } catch {
+    caseStatusItems.value = DEFAULT_TEAM_CASE_STATUS_ITEMS.map((item, idx) => ({
+      ...item,
+      id: `builtin-case-status-${idx}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })) as CaseStatusDictItem[]
+  }
+}
+
+async function loadNewStageDicts() {
+  try {
+    const [schemas, templates, rules] = await Promise.all([
+      dictApi.listStageFieldSchemas(),
+      dictApi.listStageTaskTemplates(),
+      dictApi.listTransitionRules(),
+    ])
+    stageFieldSchemas.value = schemas
+    stageTaskTemplates.value = templates
+    transitionRules.value = rules
+  } catch {
+    stageFieldSchemas.value = []
+    stageTaskTemplates.value = []
+    transitionRules.value = []
+  }
+}
+
+async function loadMatters() {
+  try {
+    mainMatters.value = await dictApi.listMainMatters()
+    subMatters.value = await dictApi.listSubMatters()
+  } catch {
+    mainMatters.value = DEFAULT_MAIN_MATTERS.map((m, i) => ({
+      ...m,
+      id: `builtin-mm-${i}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })) as MainMatterDictItem[]
+    subMatters.value = DEFAULT_SUB_MATTERS.map((s, i) => ({
+      ...s,
+      id: `builtin-sm-${i}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })) as SubMatterDictItem[]
+  }
+}
+
+async function loadProperties() {
+  try {
+    propertyTree.value = await dictApi.listPropertyTree()
+  } catch {
+    // 鏈湴鏋勫缓鏍?'
+    const l1Items = DEFAULT_PROPERTY_L1.map((p, i) => ({
+      ...p,
+      id: `builtin-prop-${i}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      children: [] as PropertyDictItem[],
+    })) as PropertyDictItem[]
+    for (const l2 of DEFAULT_PROPERTY_L2) {
+      const parent = l1Items.find(l1 => l1.code === l2.parentCode)
+      if (parent) {
+        parent.children!.push({
+          ...l2,
+          id: `builtin-prop-l2-${l2.code}`,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        } as PropertyDictItem)
+      }
+    }
+    propertyTree.value = l1Items
+  }
+}
+
+async function loadClues() {
+  try {
+    clueItems.value = await dictApi.listClues()
+  } catch {
+    clueItems.value = DEFAULT_CLUE_ITEMS.map((c, i) => ({
+      ...c,
+      id: `builtin-clue-${i}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })) as ClueDictItem[]
+  }
+}
+
+
+async function loadIdentityRoleDicts() {
+  try {
+    const personTypeData = await dictApi.listPersonTypes()
+    personTypes.value = personTypeData
+  } catch {
+    personTypes.value = [
+      { code: 'LAWYER', name: '寰嬪笀', sortOrder: 10, status: 'ENABLED', description: '鎸佽瘉鎵т笟寰嬪笀', builtIn: true },
+      { code: 'ASSISTANT', name: '鍔╃悊', sortOrder: 20, status: 'ENABLED', description: '杈呭姪鍔炴浜哄憳', builtIn: true },
+      { code: 'NON_LAWYER', name: '闈炲緥甯堝伐浣滀汉鍛?', sortOrder: 30, status: 'ENABLED', description: '闈炲緥甯堝矖浣嶆垚鍛?', builtIn: true },
+    ]
+  }
+}
+
+async function loadChangeLogs() {
+  try {
+    const res = await dictApi.listChangeLogs({ pageNo: 1, pageSize: 20 })
+    changeLogs.value = Array.isArray((res as any)?.items)
+      ? (res as any).items
+      : Array.isArray(res as any)
+        ? (res as any)
+        : []
+  } catch {
+    changeLogs.value = []
+  }
+}
+
+async function loadOverview() {
+  try {
+    overview.value = await dictApi.getDictOverview()
+  } catch {
+    // 鏈湴璁＄畻
+    overview.value = {
+      STAGE: { total: stages.value.length, enabled: stages.value.filter(s => s.status === 'ENABLED').length, disabled: stages.value.filter(s => s.status !== 'ENABLED').length },
+      CASE_STATUS: { total: caseStatusItems.value.length, enabled: caseStatusItems.value.filter(x => x.status === 'ENABLED').length, disabled: caseStatusItems.value.filter(x => x.status !== 'ENABLED').length },
+      MATTER: { total: mainMatters.value.length + subMatters.value.length, enabled: mainMatters.value.filter(m => m.status === 'ENABLED').length + subMatters.value.filter(s => s.status === 'ENABLED').length, disabled: 0 },
+      PROPERTY: { total: propertyTree.value.length, enabled: propertyTree.value.filter(p => p.status === 'ENABLED').length, disabled: 0 },
+      CLUE: { total: clueItems.value.length, enabled: clueItems.value.filter(c => c.status === 'ENABLED').length, disabled: 0 },
+      IDENTITY_ROLE: { total: personTypes.value.length, enabled: personTypes.value.filter(x => x.status === 'ENABLED').length, disabled: personTypes.value.filter(x => x.status !== 'ENABLED').length },
+    } as any
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([
+    loadStages(),
+    loadCaseStatusDicts(),
+    loadNewStageDicts(),
+    loadMatters(),
+    loadProperties(),
+    loadClues(),
+    loadIdentityRoleDicts(),
+  ])
+  await loadOverview()
+  loadChangeLogs()
+})
+</script>
+
+<style scoped>
+/* 鈺愨晲鈺?Layout 鈺愨晲鈺?*/
+.dict-manage { width: 100%; max-width: none; margin: 0; padding: 24px 0 60px; font-family: 'PingFang SC', 'Manrope', sans-serif; color: var(--on-surface); }
+
+/* 鈺愨晲鈺?Header 鈺愨晲鈺?*/
+.dm-header { margin-bottom: 20px; }
+.dm-title-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.dm-title-row h1 { margin: 0; font-size: 1.6rem; }
+.dm-subtitle { font-size: 0.85rem; color: var(--text-secondary); }
+.dm-stats-bar { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+.dm-stat { display: flex; align-items: center; gap: 6px; padding: 8px 14px; background: var(--surface-container-lowest); border-radius: var(--radius-medium); border: 1px solid var(--border-default); }
+.dm-stat-icon { font-size: 1.1rem; }
+.dm-stat-label { font-size: 0.82rem; color: var(--text-secondary); }
+.dm-stat-num { font-weight: 700; font-size: 0.9rem; color: var(--on-surface); }
+
+/* 鈺愨晲鈺?Workbench Layout 鈺愨晲鈺?*/
+.dm-workbench { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 12px; align-items: start; }
+.dm-tree-pane { position: sticky; top: 12px; max-height: calc(100vh - 160px); overflow: auto; background: var(--surface-container-low); border-radius: var(--radius-medium); padding: 10px 8px; }
+.dm-main-pane { min-width: 0; }
+.dm-main-path { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--radius-default); background: var(--surface-container-low); }
+.dm-main-path-label { font-size: 0.76rem; color: var(--text-secondary); }
+.dm-main-path strong { font-size: 0.84rem; color: var(--on-surface); }
+.dm-overview-strip { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.dm-overview-card { padding: 14px; border-radius: var(--radius-medium); background: var(--surface-container-lowest); }
+.dm-overview-card-wide { min-width: 0; }
+.dm-overview-card h3 { margin: 0; font-size: 1rem; letter-spacing: 0.1px; }
+.dm-overview-card p { margin: 6px 0 0; font-size: 0.8rem; color: var(--text-secondary); }
+.dm-overview-children { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.dm-overview-child { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 0 12px; border: none; border-radius: var(--radius-default); background: var(--surface-container-low); color: var(--on-surface); cursor: pointer; text-align: left; }
+.dm-overview-child:hover { background: var(--surface-container-high); }
+.dm-overview-child-title { font-size: 0.82rem; font-weight: 600; }
+.dm-overview-child-meta { font-size: 0.74rem; color: var(--text-secondary); }
+.dm-main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.dm-content-pane { min-width: 0; }
+.dm-detail-pane { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.dm-detail-card { padding: 12px; border-radius: var(--radius-medium); background: var(--surface-container-lowest); }
+.dm-detail-card-focus { box-shadow: inset 0 0 0 1px rgba(0, 55, 208, 0.22); }
+.dm-detail-kicker { font-size: 0.72rem; color: var(--text-secondary); letter-spacing: 0.05px; margin-bottom: 8px; }
+.dm-detail-card h3 { margin: 0; font-size: 0.96rem; }
+.dm-detail-card p { margin: 6px 0 0; font-size: 0.8rem; color: var(--text-secondary); line-height: 1.45; }
+.dm-detail-subtitle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.dm-detail-subtitle { font-size: 0.78rem; color: var(--text-secondary); font-family: monospace; }
+.dm-detail-fields { display: grid; gap: 8px; margin-top: 12px; }
+.dm-detail-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--radius-default); background: var(--surface-container-low); }
+.dm-detail-field span { font-size: 0.76rem; color: var(--text-secondary); }
+.dm-detail-field strong { font-size: 0.82rem; color: var(--on-surface); text-align: right; }
+.dm-detail-stats { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.dm-detail-stat { display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 8px 10px; border-radius: var(--radius-default); background: var(--surface-container-low); }
+.dm-detail-stat span { font-size: 0.78rem; color: var(--text-secondary); }
+.dm-detail-stat strong { font-size: 0.88rem; color: var(--on-surface); }
+.dm-detail-hints { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.dm-detail-hints li { font-size: 0.78rem; color: var(--on-surface); line-height: 1.4; }
+.dm-detail-log { display: grid; gap: 3px; padding: 8px 10px; border-radius: var(--radius-default); background: var(--surface-container-low); margin-bottom: 6px; }
+.dm-detail-log strong { font-size: 0.78rem; color: var(--on-surface); }
+.dm-detail-log span { font-size: 0.74rem; color: var(--text-secondary); }
+.dm-detail-log code { font-size: 0.72rem; color: var(--on_primary_fixed_variant, #0032c3); }
+
+.dm-tree-all,
+.dm-tree-group-header,
+.dm-tree-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.dm-tree-all:hover,
+.dm-tree-group-header:hover,
+.dm-tree-child:hover { background: var(--surface-container-high); }
+
+.dm-tree-all.active,
+.dm-tree-group-header.active,
+.dm-tree-child.active { background: var(--surface-container-high); }
+
+.dm-tree-all-label,
+.dm-tree-label,
+.dm-tree-child-label { flex: 1; font-size: 0.84rem; }
+.dm-tree-label { font-weight: 700; }
+.dm-tree-all-label { font-weight: 700; }
+
+.dm-tree-arrow { width: 14px; font-size: 0.68rem; text-align: center; color: var(--text-secondary); }
+.dm-tree-icon { width: 16px; font-size: 0.82rem; text-align: center; }
+
+.dm-tree-count,
+.dm-tree-child-count {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 55, 208, 0.14);
+  color: var(--primary, #0037d0);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.dm-tree-group { margin-top: 4px; }
+.dm-tree-children { padding-left: 26px; }
+.dm-tree-child-wrap { margin-bottom: 2px; }
+.dm-tree-child-label { font-size: 0.78rem; color: var(--text-secondary); }
+.dm-tree-grandchildren { display: grid; gap: 4px; margin: 4px 0 6px; padding-left: 16px; }
+.dm-tree-grandchild { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 4px 8px; border-radius: var(--radius-default); background: var(--surface-container-low); cursor: pointer; }
+.dm-tree-grandchild:hover { background: var(--surface-container-high); }
+.dm-tree-grandchild.active { box-shadow: inset 0 0 0 1px rgba(0, 55, 208, 0.18); background: rgba(0, 55, 208, 0.08); }
+.dm-tree-grandchild-label { font-size: 0.74rem; color: var(--on-surface); }
+
+/* 鈺愨晲鈺?Tabs 鈺愨晲鈺?*/
+.dm-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.dm-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 18px; background: var(--surface-container-low); border: 1px solid var(--border-default); border-radius: var(--radius-medium); cursor: pointer; transition: all 0.2s; min-width: 180px; }
+.dm-tab:hover { background: var(--surface-container-high); }
+.dm-tab.active { background: var(--surface-container-high); border-color: var(--primary); }
+.tab-icon { font-size: 1.2rem; }
+.tab-label { font-weight: 700; font-size: 0.95rem; }
+.tab-desc { font-size: 0.75rem; color: var(--text-secondary); }
+
+/* 鈺愨晲鈺?Panel 鈺愨晲鈺?*/
+.dm-panel { background: var(--surface-container-lowest); border: none; border-radius: var(--radius-medium); padding: 18px; margin-bottom: 16px; }
+.panel-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.panel-toolbar h2 { margin: 0; font-size: 1.15rem; letter-spacing: 0.1px; }
+.panel-hint { font-size: 0.8rem; color: var(--text-secondary); flex: 1; }
+
+/* 鈺愨晲鈺?Buttons 鈺愨晲鈺?*/
+.dm-btn { min-height: var(--control-height-dense); padding: 0 16px; border: none; border-radius: var(--radius-default); background: var(--surface-container-low); cursor: pointer; font-size: 0.85rem; transition: all 0.15s; }
+.dm-btn:hover { background: var(--surface-container-high); }
+.dm-btn-primary { background: var(--button-primary-bg); color: #fff; border: none; }
+.dm-btn-primary:hover { filter: brightness(0.98); }
+.dm-btn-sm { min-height: var(--control-height-dense); padding: 0 10px; border: none; border-radius: var(--radius-default); background: var(--surface-container-low); cursor: pointer; font-size: 0.78rem; }
+.dm-btn-sm:hover { background: var(--surface-container-high); }
+.dm-btn-sm.warn { color: var(--tertiary_container, #c51d13); background: color-mix(in srgb, var(--surface-container-low) 88%, #ffd8d5 12%); }
+.dm-btn-sm.warn:hover { background: var(--surface-container-lowest); }
+
+/* 鈺愨晲鈺?Status Badge 鈺愨晲鈺?*/
+.status-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
+.status-badge.enabled { background: var(--surface-container-low); color: var(--on_secondary_container, #586579); }
+.status-badge.disabled { background: var(--surface-container-lowest); color: var(--tertiary_container, #c51d13); border: 1px solid var(--border-default); }
+.status-badge.historical { background: var(--surface-container-low); color: var(--text-secondary); }
+
+/* 鈺愨晲鈺?Stage Cards 鈺愨晲鈺?*/
+.dm-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.dm-stage-card { background: var(--surface); border: none; border-radius: var(--radius-medium); padding: 16px; transition: background 0.2s, box-shadow 0.2s; cursor: pointer; }
+.dm-stage-card:hover { background: var(--surface-container-high); }
+.dm-stage-card.is-selected { background: rgba(0, 55, 208, 0.07); box-shadow: inset 0 0 0 1px rgba(0, 55, 208, 0.16); }
+.dm-stage-card.status-disabled { opacity: 0.6; }
+.dm-stage-card.status-historical { opacity: 0.5; border-style: dashed; }
+.stage-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.stage-icon { font-size: 1.4rem; }
+.stage-order { font-size: 0.72rem; color: var(--text-secondary); font-weight: 600; }
+.stage-name { margin: 0 0 2px; font-size: 1.05rem; }
+.stage-code { margin: 0 0 6px; font-size: 0.72rem; color: var(--text-secondary); font-family: monospace; }
+.stage-desc { margin: 0 0 8px; font-size: 0.82rem; color: var(--on-surface); line-height: 1.4; }
+.stage-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.meta-tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; background: var(--surface-container-low); color: var(--on-surface); }
+.meta-tag.entry { background: var(--surface-container-high); color: var(--primary); }
+.meta-tag.common { background: var(--surface-container-low); color: var(--primary-container); }
+.meta-tag.group { background: var(--surface-container-high); color: var(--on_primary_fixed_variant, #0032c3); }
+.meta-tag.stats { background: var(--surface-container-low); color: var(--on_secondary_container, #586579); }
+.stage-templates { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; }
+.stage-workbench-stats { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.stage-required-list { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 4px; }
+.stage-required-item { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.stage-required-source { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 0.68rem; color: var(--text-secondary); background: rgba(0, 55, 208, 0.08); }
+.tpl-label { font-weight: 600; }
+.tpl-code { display: inline-block; padding: 1px 5px; margin-left: 4px; background: var(--surface-container-low); border-radius: 3px; font-family: monospace; font-size: 0.7rem; }
+.stage-focus { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 8px; }
+.focus-label { font-weight: 600; }
+.card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* 鈺愨晲鈺?Table 鈺愨晲鈺?*/
+.dm-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 0.85rem; }
+.dm-table th { position: sticky; top: 0; background: transparent; padding: 0 10px 4px; text-align: left; font-size: 0.76rem; color: var(--text-secondary); font-weight: 600; letter-spacing: 0.05px; }
+.dm-table td { padding: 9px 10px; vertical-align: middle; background: var(--surface); }
+.dm-table tbody tr td:first-child { border-top-left-radius: var(--radius-default); border-bottom-left-radius: var(--radius-default); }
+.dm-table tbody tr td:last-child { border-top-right-radius: var(--radius-default); border-bottom-right-radius: var(--radius-default); }
+.dm-table tr:hover td { background: var(--surface-container-high); }
+.dm-table tr.is-selected td { background: rgba(0, 55, 208, 0.08); }
+.dm-table tr.disabled td { opacity: 0.55; }
+.code-cell { font-family: monospace; font-size: 0.75rem; color: var(--text-secondary); }
+.desc-cell { font-size: 0.8rem; color: var(--on-surface); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-badge { display: inline-block; padding: 1px 7px; background: var(--surface-container-high); color: var(--on_primary_fixed_variant, #0032c3); border-radius: 4px; font-size: 0.72rem; font-weight: 600; }
+.sub-tag { display: inline-block; padding: 1px 6px; margin: 1px 2px; background: var(--surface-container-high); color: var(--primary); border-radius: 3px; font-size: 0.7rem; }
+
+.dm-sub-section { margin-bottom: 24px; }
+.sub-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.sub-header h3 { margin: 0; font-size: 1rem; }
+
+.io-section { border: none; border-radius: var(--radius-medium); padding: 12px; background: var(--surface); }
+.io-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+.io-row input, .io-row select { min-height: var(--control-height-dense); padding: 6px 8px; border: none; border-radius: var(--radius-default); min-width: 220px; background: var(--surface-container-lowest); color: var(--on-surface); box-shadow: inset 0 0 0 1px rgba(17, 28, 45, 0.08); }
+.io-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+.io-meta { font-size: 0.78rem; color: var(--on-surface); margin-bottom: 8px; display: flex; flex-direction: column; gap: 4px; }
+.io-label { display: block; font-size: 0.8rem; color: var(--on-surface); margin-bottom: 4px; }
+.io-textarea { width: 100%; border: none; border-radius: var(--radius-default); padding: 8px; font-family: monospace; font-size: 0.78rem; margin-bottom: 8px; background: var(--surface-container-lowest); color: var(--on-surface); box-shadow: inset 0 0 0 1px rgba(17, 28, 45, 0.08); }
+.io-error-summary { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.io-error-title { font-size: 0.78rem; color: var(--on-surface); font-weight: 600; }
+.io-error-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; background: var(--surface-container-lowest); color: var(--tertiary_container, #c51d13); border: 1px solid var(--border-default); }
+.io-error-list { border: none; background: var(--surface-container-lowest); border-radius: var(--radius-default); padding: 8px; margin-bottom: 8px; max-height: 240px; overflow: auto; box-shadow: inset 0 0 0 1px rgba(17, 28, 45, 0.08); }
+.io-error-item { padding: 6px 4px; border-bottom: 1px dashed var(--border-default); }
+.io-error-item:last-child { border-bottom: none; }
+.io-error-msg { margin-top: 4px; font-size: 0.78rem; color: var(--tertiary_container, #c51d13); }
+.io-error-suggestion { margin-top: 2px; font-size: 0.75rem; color: var(--text-secondary); }
+
+/* 鈺愨晲鈺?Property Tree 鈺愨晲鈺?*/
+.dm-property-tree { }
+.prop-l1-group { margin-bottom: 8px; }
+.prop-l1-row, .prop-l2-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; flex-wrap: wrap; cursor: pointer; }
+.prop-l1-row { background: var(--surface); border: none; }
+.prop-l1-row.is-selected, .prop-l2-row.is-selected { box-shadow: inset 0 0 0 1px rgba(0, 55, 208, 0.18); background: rgba(0, 55, 208, 0.06); }
+.prop-l1-row.disabled { opacity: 0.55; }
+.prop-l2-row { padding-left: 32px; background: var(--surface); }
+.prop-l2-row.disabled { opacity: 0.55; }
+.prop-l2-indent { color: var(--text-secondary); font-family: monospace; }
+.prop-icon { font-size: 1.1rem; }
+.prop-name { font-size: 0.9rem; min-width: 80px; }
+.prop-code { font-family: monospace; font-size: 0.72rem; color: var(--text-secondary); }
+.prop-desc { font-size: 0.78rem; color: #64748b; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop-actions { display: flex; gap: 4px; margin-left: auto; }
+
+/* 鈺愨晲鈺?Modal 鈺愨晲鈺?*/
+.dm-modal-overlay { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.28); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+.dm-modal { background: var(--surface-container-lowest); border-radius: 16px; padding: 24px; min-width: 420px; max-width: 560px; width: 90%; max-height: 80vh; overflow-y: auto; box-shadow: var(--elevated-shadow); border: none; }
+.dm-modal h3 { margin: 0 0 16px; font-size: 1.15rem; }
+.dm-form { display: flex; flex-direction: column; gap: 8px; }
+.dm-form label { font-size: 0.82rem; font-weight: 600; color: var(--on-surface); display: flex; align-items: center; gap: 4px; }
+.dm-form .hint { font-size: 0.72rem; color: var(--text-secondary); font-weight: 400; }
+.dm-form input, .dm-form textarea, .dm-form select { padding: 7px 10px; border: none; border-radius: var(--radius-default); font-size: 0.88rem; background: var(--surface-container-lowest); color: var(--on-surface); box-shadow: inset 0 0 0 1px rgba(17, 28, 45, 0.08); }
+.dm-form input:disabled { background: var(--surface-container-low); color: var(--text-secondary); }
+.dm-form .checkbox-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.dm-form .checkbox-group label { font-weight: 400; font-size: 0.82rem; }
+.dm-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* 鈺愨晲鈺?Changelog 鈺愨晲鈺?*/
+.dm-changelog-section { margin-top: 20px; background: var(--surface-container-lowest); border: none; border-radius: var(--radius-medium); padding: 16px; }
+
+/* Badge */
+.meta-tag.builtin { background: var(--surface-container-high); color: var(--primary); }
+.meta-tag.custom { background: var(--surface-container-low); color: var(--primary-container); }
+.dm-changelog-section h3 { margin: 0 0 10px; font-size: 1rem; }
+.changelog-list { display: flex; flex-direction: column; gap: 6px; }
+.changelog-item { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; padding: 4px 0; border-bottom: 1px solid var(--border-default); }
+.cl-time { color: var(--text-secondary); min-width: 120px; font-family: monospace; font-size: 0.75rem; }
+.cl-action { font-weight: 600; min-width: 60px; }
+.cl-category { color: var(--on_primary_fixed_variant, #0032c3); min-width: 60px; }
+.cl-code { font-family: monospace; color: var(--on-surface); }
+.cl-operator { margin-left: auto; color: var(--text-secondary); }
+
+@media (max-width: 1200px) {
+  .dm-workbench { grid-template-columns: 1fr; }
+  .dm-tree-pane { position: static; max-height: 280px; }
+  .dm-main-grid { grid-template-columns: 1fr; }
+  .dm-detail-pane { position: static; }
+}
+</style>
+

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: legalcoop-config
+  namespace: legalcoop
+data:
+  APP_ENV: "staging"
+  DB_HOST: "<DB_HOST>"
+  DB_PORT: "5432"
+  DB_NAME: "legalcoop"
+  REDIS_HOST: "<REDIS_HOST>"
+  REDIS_PORT: "6379"
+  S3_ENDPOINT: "https://<S3_ENDPOINT>"
+  S3_BUCKET: "legalcoop-bucket"
+  PUBLIC_BASE_URL: "https://app.example.com"

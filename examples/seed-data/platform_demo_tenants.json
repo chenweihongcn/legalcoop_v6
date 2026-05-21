@@ -1,0 +1,45 @@
+{
+  "tenants": [
+    {
+      "tenantId": "TENANT_DEMO_001",
+      "name": "演示律所",
+      "status": "ACTIVE",
+      "plan": "demo"
+    },
+    {
+      "tenantId": "TENANT_TRIAL_001",
+      "name": "试用团队",
+      "status": "TRIAL",
+      "plan": "trial"
+    },
+    {
+      "tenantId": "TENANT_PROD_001",
+      "name": "正式客户A",
+      "status": "ACTIVE",
+      "plan": "pro"
+    },
+    {
+      "tenantId": "TENANT_DISABLED_001",
+      "name": "停用客户",
+      "status": "DISABLED",
+      "plan": "pro"
+    }
+  ],
+  "tickets": [
+    {
+      "ticketId": "TCK_001",
+      "type": "support",
+      "status": "OPEN",
+      "tenantId": "TENANT_PROD_001"
+    }
+  ],
+  "aiSettings": [
+    {
+      "tenantId": "TENANT_PROD_001",
+      "provider": "OpenAI",
+      "enabled": true,
+      "quota": 100000
+    }
+  ],
+  "notes": "用于平台端演示。"
+}
