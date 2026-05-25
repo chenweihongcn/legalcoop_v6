@@ -379,7 +379,7 @@ onMounted(() => {
         <div class="detail-card">
           <h3>业务统计</h3>
           <div class="stat-grid">
-            <div class="stat"><span class="stat-val">{{ detail.casesCount }}</span><span class="stat-lbl">案件</span></div>
+            <div class="stat"><span class="stat-val">{{ detail.casesCount }}</span><span class="stat-lbl">案件总数</span></div>
             <div class="stat"><span class="stat-val">{{ detail.cluesCount }}</span><span class="stat-lbl">线索</span></div>
             <div class="stat"><span class="stat-val">{{ detail.evidencesCount }}</span><span class="stat-lbl">证据</span></div>
             <div class="stat"><span class="stat-val">{{ detail.documentsCount }}</span><span class="stat-lbl">文书</span></div>
@@ -523,7 +523,7 @@ onMounted(() => {
         <div v-else-if="usageError" class="section-error">{{ usageError }} <button class="btn-retry-sm" @click="fetchUsage">重试</button></div>
         <template v-else-if="usage">
           <div class="usage-grid">
-            <div class="usage-item"><span class="usage-val">{{ usage.casesCount }}</span><span class="usage-lbl">案件</span></div>
+            <div class="usage-item"><span class="usage-val">{{ usage.casesCount }}</span><span class="usage-lbl">案件总数</span></div>
             <div class="usage-item"><span class="usage-val">{{ usage.cluesCount }}</span><span class="usage-lbl">线索</span></div>
             <div class="usage-item"><span class="usage-val">{{ usage.evidencesCount }}</span><span class="usage-lbl">证据</span></div>
             <div class="usage-item"><span class="usage-val">{{ usage.documentsCount }}</span><span class="usage-lbl">文书</span></div>

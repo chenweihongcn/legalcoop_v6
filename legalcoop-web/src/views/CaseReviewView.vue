@@ -162,7 +162,7 @@ onMounted(fetchPending)
       <div class="header-actions">
         <span class="pending-count" v-if="pending.length">{{ pending.length }} 件待审</span>
         <WorkbenchActionButton variant="secondary" size="sm" @click="fetchPending">刷新队列</WorkbenchActionButton>
-        <WorkbenchActionButton variant="secondary" size="sm" @click="goCaseLedger">案件总监</WorkbenchActionButton>
+        <WorkbenchActionButton variant="secondary" size="sm" @click="goCaseLedger">案件中心</WorkbenchActionButton>
       </div>
     </header>
 

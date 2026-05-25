@@ -1,0 +1,37 @@
+{
+  "scopefullview": {
+    "key": "scopefullview",
+    "tenantSlug": "test",
+    "username": "scopefullview",
+    "password": "scopefullview123",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVLWQ5Mjk1NWIzYTRiZTRmY2Y5ZDBjNDQ0MWE1NmZmMmFhIiwidXNlcl9pZCI6IlUtZDkyOTU1YjNhNGJlNGZjZjlkMGM0NDQxYTU2ZmYyYWEiLCJ0ZW5hbnRfaWQiOiJULVFZQ0xYQiIsInRlbmFudF9zbHVnIjoidGVzdCIsInJvbGVfY29kZSI6IlRFTkFOVF9FWEVDX0xBV1lFUiIsImRpc3BsYXlfbmFtZSI6IuS4muWKoeWFqOmHj-afpeeci-a1i-ivlei0puWPtyIsInRlbmFudF9uYW1lIjoidGVzdCIsImVudHJ5X3R5cGUiOiJURU5BTlQiLCJsb2dpbl90eXBlIjoiUEFTU1dPUkQiLCJtdXN0X3Jlc2V0X3Bhc3N3b3JkIjpmYWxzZSwiaWF0IjoxNzc5MDE2MzUxLCJleHAiOjE3NzkxMDI3NTF9.SeyvsISgsSgPzmpU7Up1knerBd9XEZAejhnEl-TNhvM"
+  },
+  "businessLead": {
+    "key": "businessLead",
+    "tenantSlug": "test",
+    "username": "panxueliang",
+    "password": "Legalcoop123",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVLVQtUVlDTFhCLU5SRjciLCJ1c2VyX2lkIjoiVS1ULVFZQ0xYQi1OUkY3IiwidGVuYW50X2lkIjoiVC1RWUNMWEIiLCJ0ZW5hbnRfc2x1ZyI6InRlc3QiLCJyb2xlX2NvZGUiOiJURU5BTlRfVEVBTV9MRUFEIiwiZGlzcGxheV9uYW1lIjoi5r2Y6Zuq5LquIiwidGVuYW50X25hbWUiOiJ0ZXN0IiwiZW50cnlfdHlwZSI6IlRFTkFOVCIsImxvZ2luX3R5cGUiOiJQQVNTV09SRCIsIm11c3RfcmVzZXRfcGFzc3dvcmQiOmZhbHNlLCJpYXQiOjE3NzkwMTYzNTEsImV4cCI6MTc3OTEwMjc1MX0.xAPb_w4ZnXGgXFuRD9TJGg8wFUS2GrBCcdsHX0URXls"
+  },
+  "leadLawyer": {
+    "key": "leadLawyer",
+    "tenantSlug": "test",
+    "username": "zhangchunxi",
+    "password": "Legalcoop123",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVLVQtUVlDTFhCLU1VN0IiLCJ1c2VyX2lkIjoiVS1ULVFZQ0xYQi1NVTdCIiwidGVuYW50X2lkIjoiVC1RWUNMWEIiLCJ0ZW5hbnRfc2x1ZyI6InRlc3QiLCJyb2xlX2NvZGUiOiJURU5BTlRfRVhFQ19MQVdZRVIiLCJkaXNwbGF5X25hbWUiOiLlvKDnuq_nhpkiLCJ0ZW5hbnRfbmFtZSI6InRlc3QiLCJlbnRyeV90eXBlIjoiVEVOQU5UIiwibG9naW5fdHlwZSI6IlBBU1NXT1JEIiwibXVzdF9yZXNldF9wYXNzd29yZCI6ZmFsc2UsImlhdCI6MTc3OTAxNjM1MSwiZXhwIjoxNzc5MTAyNzUxfQ.5dDr1155dtR8C4xec_VtT25BufPOB5YqeO0zHAZGZFs"
+  },
+  "nonMember": {
+    "key": "nonMember",
+    "tenantSlug": "test",
+    "username": "luxiaoman",
+    "password": "Legalcoop123",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVLVQtUVlDTFhCLVBHR0YiLCJ1c2VyX2lkIjoiVS1ULVFZQ0xYQi1QR0dGIiwidGVuYW50X2lkIjoiVC1RWUNMWEIiLCJ0ZW5hbnRfc2x1ZyI6InRlc3QiLCJyb2xlX2NvZGUiOiJURU5BTlRfRVhFQ19MQVdZRVIiLCJkaXNwbGF5X25hbWUiOiLljaLmmZPmm7wiLCJ0ZW5hbnRfbmFtZSI6InRlc3QiLCJlbnRyeV90eXBlIjoiVEVOQU5UIiwibG9naW5fdHlwZSI6IlBBU1NXT1JEIiwibXVzdF9yZXNldF9wYXNzd29yZCI6ZmFsc2UsImlhdCI6MTc3OTAxNjM1MSwiZXhwIjoxNzc5MTAyNzUxfQ.-KM_mvzSlzLV9VJnbC196IgzU9aGJZH05qhPvfDCYaM"
+  },
+  "crossTenantAdmin": {
+    "key": "crossTenantAdmin",
+    "tenantSlug": "liangjian",
+    "username": "admin",
+    "password": "admin123",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJVLVQtUllNTTNYLTAwMSIsInVzZXJfaWQiOiJVLVQtUllNTTNYLTAwMSIsInRlbmFudF9pZCI6IlQtUllNTTNYIiwidGVuYW50X3NsdWciOiJsaWFuZ2ppYW4iLCJyb2xlX2NvZGUiOiJURUFNX0FETUlOIiwiZGlzcGxheV9uYW1lIjoi566h55CG5ZGYIiwidGVuYW50X25hbWUiOiLkuq7liZHmiafooYwiLCJlbnRyeV90eXBlIjoiVEVOQU5UIiwibG9naW5fdHlwZSI6IlBBU1NXT1JEIiwibXVzdF9yZXNldF9wYXNzd29yZCI6ZmFsc2UsImlhdCI6MTc3OTAxNjM1MiwiZXhwIjoxNzc5MTAyNzUyfQ.KbQnBjRdPCI-zr8keWxT76RfBuwjAy664sexPCQUE30"
+  }
+}

@@ -1,31 +1,43 @@
 export type CaseHandlingStatusCode =
-  | "INTAKE_REVIEWING"
-  | "PENDING_SIGN_OR_ACCEPT"
+  | "STARTING"
   | "PROCESSING"
-  | "CLOSURE_PENDING_ARCHIVE"
+  | "STALLED"
+  | "PAUSED"
+  | "HANDLING_TERMINATED"
+  | "COMPLETED"
   | "ARCHIVED";
 
 /** lifecycle_status → 前端 tab code 映射（含旧值兼容） */
 const LIFECYCLE_TO_TAB: Record<string, CaseHandlingStatusCode> = {
-  INTAKE_REVIEWING: "INTAKE_REVIEWING",
-  PENDING_SIGN_OR_ACCEPT: "PENDING_SIGN_OR_ACCEPT",
+  STARTING: "STARTING",
   PROCESSING: "PROCESSING",
-  CLOSURE_PENDING_ARCHIVE: "CLOSURE_PENDING_ARCHIVE",
+  STALLED: "STALLED",
+  PAUSED: "PAUSED",
+  HANDLING_TERMINATED: "HANDLING_TERMINATED",
+  COMPLETED: "COMPLETED",
   ARCHIVED: "ARCHIVED",
 
   // legacy compatibility
-  INTAKE_REVIEW: "INTAKE_REVIEWING",
+  INTAKE_REVIEWING: "STARTING",
+  INTAKE_REVIEW: "STARTING",
+  PENDING_SIGN_OR_ACCEPT: "STARTING",
   IN_PROGRESS: "PROCESSING",
-  PAUSED: "PROCESSING",
-  MANDATE_TERMINATED: "CLOSURE_PENDING_ARCHIVE",
-  CLOSED: "CLOSURE_PENDING_ARCHIVE",
+  SUSPENDED: "PAUSED",
+  HOLD: "PAUSED",
+  MANDATE_TERMINATED: "HANDLING_TERMINATED",
+  TERMINATED_MANDATE: "HANDLING_TERMINATED",
+  CANCELLED_MANDATE: "HANDLING_TERMINATED",
+  CLOSURE_PENDING_ARCHIVE: "COMPLETED",
+  CLOSED: "COMPLETED",
 };
 
 const STATUS_LABELS: Record<CaseHandlingStatusCode, string> = {
-  INTAKE_REVIEWING: "收案研判中",
-  PENDING_SIGN_OR_ACCEPT: "待确认接案",
+  STARTING: "启动中",
   PROCESSING: "办理中",
-  CLOSURE_PENDING_ARCHIVE: "办结待归档",
+  STALLED: "停滞中",
+  PAUSED: "暂停办理",
+  HANDLING_TERMINATED: "终止办理",
+  COMPLETED: "已办结",
   ARCHIVED: "已归档",
 };
 
@@ -41,22 +53,24 @@ const MAIN_STATUS_LABELS: Record<string, string> = {
 };
 
 const MAIN_STATUS_TO_TAB: Record<string, CaseHandlingStatusCode> = {
-  PRE_PROCEDURE_NOT_STARTED: "INTAKE_REVIEWING",
-  PRE_PROCEDURE_ONGOING: "PENDING_SIGN_OR_ACCEPT",
+  PRE_PROCEDURE_NOT_STARTED: "STARTING",
+  PRE_PROCEDURE_ONGOING: "PROCESSING",
   PRE_EXECUTION: "PROCESSING",
   EXECUTION_APPLICATION: "PROCESSING",
   FIRST_ENFORCEMENT: "PROCESSING",
   POST_TERMINATION_THIS_TIME_MANAGING: "PROCESSING",
   RESTORED_ENFORCEMENT: "PROCESSING",
-  POST_TERMINATED_EXECUTION: "CLOSURE_PENDING_ARCHIVE",
+  POST_TERMINATED_EXECUTION: "PROCESSING",
 };
 
 const STATUS_FILTER_CODES: Record<CaseHandlingStatusCode, string[]> = {
-  INTAKE_REVIEWING: [],
-  PENDING_SIGN_OR_ACCEPT: [],
+  STARTING: [],
   PROCESSING: ["IN_EXECUTION", "SETTLEMENT", "RESUMED_EXEC", "INVESTIGATE", "EXECUTE", "ENFORCE", "SETTLE", "PAUSED", "SUSPENDED", "HOLD"],
-  CLOSURE_PENDING_ARCHIVE: ["WITHDRAWN", "TERMINATED_MANDATE", "CANCELLED_MANDATE"],
-  ARCHIVED: ["EXEC_COMPLETED", "CLOSED", "ARCHIVED"],
+  STALLED: [],
+  PAUSED: ["PAUSED", "SUSPENDED", "HOLD"],
+  HANDLING_TERMINATED: ["WITHDRAWN", "TERMINATED_MANDATE", "CANCELLED_MANDATE"],
+  COMPLETED: ["EXEC_COMPLETED", "CLOSED"],
+  ARCHIVED: ["ARCHIVED"],
 };
 
 const LEGACY_STAGE_TO_STATUS: Record<string, CaseHandlingStatusCode> = {
@@ -67,55 +81,77 @@ const LEGACY_STAGE_TO_STATUS: Record<string, CaseHandlingStatusCode> = {
   EXECUTE: "PROCESSING",
   ENFORCE: "PROCESSING",
   SETTLE: "PROCESSING",
-  PAUSED: "PROCESSING",
-  SUSPENDED: "PROCESSING",
-  HOLD: "PROCESSING",
-  WITHDRAWN: "CLOSURE_PENDING_ARCHIVE",
-  TERMINATED_MANDATE: "CLOSURE_PENDING_ARCHIVE",
-  CANCELLED_MANDATE: "CLOSURE_PENDING_ARCHIVE",
-  EXEC_COMPLETED: "ARCHIVED",
-  CLOSED: "ARCHIVED",
+  PAUSED: "PAUSED",
+  SUSPENDED: "PAUSED",
+  HOLD: "PAUSED",
+  WITHDRAWN: "HANDLING_TERMINATED",
+  TERMINATED_MANDATE: "HANDLING_TERMINATED",
+  CANCELLED_MANDATE: "HANDLING_TERMINATED",
+  EXEC_COMPLETED: "COMPLETED",
+  CLOSED: "COMPLETED",
   ARCHIVED: "ARCHIVED",
 };
 
 export const CASE_HANDLING_STATUSES = (
   [
-    { code: "INTAKE_REVIEWING", label: STATUS_LABELS.INTAKE_REVIEWING },
-    { code: "PENDING_SIGN_OR_ACCEPT", label: STATUS_LABELS.PENDING_SIGN_OR_ACCEPT },
+    { code: "STARTING", label: STATUS_LABELS.STARTING },
     { code: "PROCESSING", label: STATUS_LABELS.PROCESSING },
-    { code: "CLOSURE_PENDING_ARCHIVE", label: STATUS_LABELS.CLOSURE_PENDING_ARCHIVE },
+    { code: "STALLED", label: STATUS_LABELS.STALLED },
+    { code: "PAUSED", label: STATUS_LABELS.PAUSED },
+    { code: "HANDLING_TERMINATED", label: STATUS_LABELS.HANDLING_TERMINATED },
+    { code: "COMPLETED", label: STATUS_LABELS.COMPLETED },
     { code: "ARCHIVED", label: STATUS_LABELS.ARCHIVED },
   ] as const
 );
 
 /**
  * 判断优先级：
- * 1. 若有 mainStatusCode → 直接映射
+ * 1. 若后端已给 handlingStatus → 直接使用
  * 2. 若有 lifecycleStatus → 直接映射（含旧值兼容）
- * 2. 否则 fallback：status === 'PENDING_REVIEW' → PENDING_SIGN_OR_ACCEPT 等旧逻辑
+ * 3. 否则 fallback：status/stageCode/mainStatusCode 兼容旧逻辑
  */
-export function toCaseHandlingStatus(stageCode: string, status?: string, mainStatusCode?: string, lifecycleStatus?: string): CaseHandlingStatusCode {
-  const main = String(mainStatusCode || "").toUpperCase();
-  if (main && MAIN_STATUS_TO_TAB[main]) return MAIN_STATUS_TO_TAB[main];
+export function toCaseHandlingStatus(
+  stageCode: string,
+  status?: string,
+  mainStatusCode?: string,
+  lifecycleStatus?: string,
+  handlingStatus?: string,
+): CaseHandlingStatusCode {
+  const handling = String(handlingStatus || "").toUpperCase();
+  if (handling && LIFECYCLE_TO_TAB[handling]) return LIFECYCLE_TO_TAB[handling];
 
   // 兼容源：lifecycle_status
-  if (lifecycleStatus && LIFECYCLE_TO_TAB[lifecycleStatus]) return LIFECYCLE_TO_TAB[lifecycleStatus];
+  const lifecycle = String(lifecycleStatus || "").toUpperCase();
+  if (lifecycle && LIFECYCLE_TO_TAB[lifecycle]) return LIFECYCLE_TO_TAB[lifecycle];
 
   // Legacy fallback
   const s = String(status || "").toUpperCase();
-  if (s === "PENDING_REVIEW") return "PENDING_SIGN_OR_ACCEPT";
-  if (s === "CLOSED") return "ARCHIVED";
+  if (s === "PENDING_REVIEW") return "STARTING";
+  if (s === "SUSPENDED" || s === "PAUSED") return "PAUSED";
+  if (s === "CANCELLED" || s === "TERMINATED") return "HANDLING_TERMINATED";
+  if (s === "CLOSED") return "COMPLETED";
 
   const normalized = String(stageCode || "").toUpperCase();
-  if (normalized === "CLOSED" || normalized === "ARCHIVED" || normalized === "EXEC_COMPLETED") return "ARCHIVED";
+  if (normalized === "CLOSED" || normalized === "EXEC_COMPLETED") return "COMPLETED";
+  if (normalized === "ARCHIVED") return "ARCHIVED";
   if ((STATUS_LABELS as Record<string, string>)[normalized]) return normalized as CaseHandlingStatusCode;
-  return LEGACY_STAGE_TO_STATUS[normalized] || "PROCESSING";
+  if (LEGACY_STAGE_TO_STATUS[normalized]) return LEGACY_STAGE_TO_STATUS[normalized];
+
+  const main = String(mainStatusCode || "").toUpperCase();
+  if (main && MAIN_STATUS_TO_TAB[main]) return MAIN_STATUS_TO_TAB[main];
+  return "PROCESSING";
 }
 
-export function getCaseHandlingStatusLabel(stageCode: string, status?: string, mainStatusCode?: string, lifecycleStatus?: string): string {
-  const main = String(mainStatusCode || "").toUpperCase();
-  if (main && MAIN_STATUS_LABELS[main]) return MAIN_STATUS_LABELS[main];
-  const code = toCaseHandlingStatus(stageCode, status, mainStatusCode, lifecycleStatus);
+export function getCaseHandlingStatusLabel(
+  stageCode: string,
+  status?: string,
+  mainStatusCode?: string,
+  lifecycleStatus?: string,
+  handlingStatus?: string,
+  handlingStatusLabel?: string,
+): string {
+  if (handlingStatusLabel) return handlingStatusLabel;
+  const code = toCaseHandlingStatus(stageCode, status, mainStatusCode, lifecycleStatus, handlingStatus);
   return STATUS_LABELS[code];
 }
 
@@ -136,10 +172,12 @@ export interface StatusFilterResult {
 
 /** Tab code → lifecycle_status filter value 映射 */
 const TAB_TO_LIFECYCLE: Record<string, string> = {
-  INTAKE_REVIEWING: "INTAKE_REVIEWING",
-  PENDING_SIGN_OR_ACCEPT: "PENDING_SIGN_OR_ACCEPT",
+  STARTING: "STARTING",
   PROCESSING: "PROCESSING",
-  CLOSURE_PENDING_ARCHIVE: "CLOSURE_PENDING_ARCHIVE",
+  STALLED: "STALLED",
+  PAUSED: "PAUSED",
+  HANDLING_TERMINATED: "HANDLING_TERMINATED",
+  COMPLETED: "COMPLETED",
   ARCHIVED: "ARCHIVED",
 };
 

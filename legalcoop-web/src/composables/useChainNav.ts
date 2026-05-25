@@ -79,7 +79,7 @@ export function useChainNav() {
   }
 
   function goToDashboard() {
-    router.push({ name: 'dashboard' })
+    router.push({ name: 'cases' })
   }
 
   function goToCreate() {

@@ -447,12 +447,15 @@ const overrideCount = computed(() => Object.keys(permOverrides.value).length)
 
 const roleLabels = computed<Record<string, string>>(() => {
   const base: Record<string, string> = {
+    TEAM_ADMIN: '租户管理员',
+    TENANT_TEAM_ADMIN: '租户管理员',
     TENANT_TEAM_LEAD: '团队负责人',
     TENANT_EXEC_LAWYER: '执行律师',
     TENANT_LAWYER_ASSISTANT: '律师助理',
     TENANT_FINANCE_SPECIALIST: '财务专员',
     TENANT_INVESTIGATOR: '调查员',
-    team_lead: '团队负责人', team_admin: '系统管理员', TEAM_LEAD: '团队负责人', TEAM_ADMIN: '系统管理员',
+    team_lead: '团队负责人', team_admin: '租户管理员', TEAM_LEAD: '团队负责人',
+    tenant_team_admin: '租户管理员', admin: '租户管理员', ADMIN: '租户管理员', org_admin: '租户管理员', ORG_ADMIN: '租户管理员',
     lead_lawyer: '主办律师', LEAD_LAWYER: '主办律师',
     associate_lawyer: '执行律师', ASSOCIATE_LAWYER: '执行律师',
     case_operator: '律师', CASE_OPERATOR: '律师', lawyer: '律师', case_manager: '律师',
@@ -473,7 +476,7 @@ const statusLabels: Record<string, string> = { ACTIVE: '正常', DISABLED: '已�
 
 // Role tag colors
 function roleTagClass(code: string): string {
-  if (['TENANT_TEAM_LEAD', 'team_lead', 'team_admin', 'TEAM_LEAD', 'TEAM_ADMIN'].includes(code)) return 'role-admin'
+  if (['TENANT_TEAM_LEAD', 'team_lead', 'TEAM_LEAD', 'team_admin', 'TEAM_ADMIN', 'tenant_team_admin', 'TENANT_TEAM_ADMIN', 'admin', 'ADMIN', 'org_admin', 'ORG_ADMIN'].includes(code)) return 'role-admin'
   if (['TENANT_EXEC_LAWYER', 'lead_lawyer', 'LEAD_LAWYER'].includes(code)) return 'role-lead'
   if (['associate_lawyer', 'ASSOCIATE_LAWYER', 'lawyer', 'case_manager', 'case_operator', 'SENIOR_LAWYER'].includes(code)) return 'role-lawyer'
   if (['TENANT_LAWYER_ASSISTANT', 'paralegal', 'PARALEGAL', 'assistant', 'restricted_viewer'].includes(code)) return 'role-assistant'
@@ -494,7 +497,7 @@ function normalizeRoleCode(value: string): string {
   if (!raw) return ''
   if (['TEAM_ADMIN', 'TENANT_TEAM_LEAD', 'TENANT_EXEC_LAWYER', 'TENANT_LAWYER_ASSISTANT', 'TENANT_FINANCE_SPECIALIST', 'TENANT_INVESTIGATOR'].includes(raw)) return raw
   const upper = raw.toUpperCase()
-  if (['TEAM_ADMIN', 'team_admin'].includes(raw) || upper === 'TEAM_ADMIN') return 'TEAM_ADMIN'
+  if (['TEAM_ADMIN', 'team_admin'].includes(raw) || ['TEAM_ADMIN', 'TENANT_TEAM_ADMIN', 'ADMIN', 'ORG_ADMIN'].includes(upper)) return 'TEAM_ADMIN'
   if (['TEAM_LEAD', 'ADMIN', 'OWNER', 'team_lead'].includes(raw) || upper === 'TEAM_LEAD') return 'TENANT_TEAM_LEAD'
   if (['LEAD_LAWYER', 'lead_lawyer', 'ASSOCIATE_LAWYER', 'associate_lawyer', 'LAWYER', 'SENIOR_LAWYER', 'CASE_MANAGER', 'CASE_OPERATOR', 'lawyer', 'case_operator', 'case_manager'].includes(raw)) return 'TENANT_EXEC_LAWYER'
   if (['PARALEGAL', 'paralegal', 'ASSISTANT', 'assistant', 'RESTRICTED_VIEWER', 'restricted_viewer'].includes(raw)) return 'TENANT_LAWYER_ASSISTANT'

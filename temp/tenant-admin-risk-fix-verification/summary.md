@@ -1,0 +1,16 @@
+- generatedAt: 2026-05-19T15:14:02.693Z
+- tenantId: T-QYCLXB
+- tempCaseId: CASE-4QWVWHET
+- platform guard(teamAdmin /api/platform/tenants): 401
+- teamLead governance read: 403
+- member governance read: 403
+- teamLead member add result: 200
+- ordinary member add blocked: 404
+- member add/update/remove: 200/200/200
+- boundary save/restore: 200/200
+- close/archive/delete: 200/200/200
+- case audit actions: CASE_CREATED, CASE_MEMBER_ADD, CASE_MEMBER_ADD, CASE_MEMBER_UPDATE, CASE_MEMBER_REMOVE, CLOSE, ARCHIVE_FINALIZE, CASE_DELETED
+- role audit actions: ROLE_DATA_BOUNDARY_UPDATE
+- missing case audit actions: (none)
+- missing role audit action: (none)
+- overall pass: true

@@ -1,0 +1,411 @@
+{
+  "generatedAt": "2026-05-19T12:55:19.783Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "accounts": {
+    "teamAdmin": {
+      "loginName": "admin",
+      "roleCode": "TEAM_ADMIN"
+    },
+    "teamLead": {
+      "loginName": "panxueliang",
+      "roleCode": "TENANT_TEAM_LEAD"
+    },
+    "member": {
+      "loginName": "zhaozhangjun",
+      "roleCode": "TENANT_EXEC_LAWYER"
+    },
+    "nonMember": {
+      "loginName": "luxiaoman",
+      "roleCode": "TENANT_EXEC_LAWYER"
+    },
+    "crossTenantAdmin": {
+      "loginName": "admin",
+      "roleCode": "TEAM_ADMIN",
+      "tenantSlug": "liangjian"
+    },
+    "platformAdmin": {
+      "loginName": "admin"
+    }
+  },
+  "apiMatrix": {
+    "sampleCaseIds": {
+      "primaryCaseId": "CASE-8ZZMUZV7",
+      "boundaryCaseId": "CASE-8ZZMUZV7",
+      "teamAdminTenantList": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "total": 111,
+        "itemCount": 111
+      }
+    },
+    "teamAdmin": {
+      "tenantScopeList": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "total": 111,
+        "itemCount": 111
+      },
+      "boundaryCaseDetail": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "caseId": "CASE-8ZZMUZV7"
+      },
+      "platformTenantsBlocked": {
+        "status": 401,
+        "ok": false,
+        "code": "UNAUTHORIZED",
+        "message": "Platform token required"
+      }
+    },
+    "teamLead": {
+      "teamScopeList": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "total": 111,
+        "itemCount": 20
+      },
+      "rolesFullBlocked": {
+        "status": 403,
+        "ok": false,
+        "code": "TENANT_ACCESS_DENIED",
+        "message": "权限不足: 需要 role.manage"
+      },
+      "dataBoundariesBlocked": {
+        "status": 403,
+        "ok": false,
+        "code": "TENANT_ACCESS_DENIED",
+        "message": "权限不足: 需要 role.manage"
+      },
+      "auditTrailBlocked": {
+        "status": 403,
+        "ok": false,
+        "code": "TENANT_ACCESS_DENIED",
+        "message": "权限不足: 需要 audit.view"
+      }
+    },
+    "member": {
+      "boundaryCaseBlocked": {
+        "status": 404,
+        "ok": false,
+        "code": "NOT_FOUND",
+        "message": "Case not found"
+      }
+    },
+    "nonMember": {
+      "boundaryCaseBlocked": {
+        "status": 404,
+        "ok": false,
+        "code": "NOT_FOUND",
+        "message": "Case not found"
+      }
+    },
+    "crossTenantAdmin": {
+      "boundaryCaseBlocked": {
+        "status": 404,
+        "ok": false,
+        "code": "NOT_FOUND",
+        "message": "Case not found"
+      }
+    },
+    "platformAdmin": {
+      "platformTenantsAllowed": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "itemCount": 3
+      }
+    }
+  },
+  "uiMatrix": {
+    "teamAdmin": {
+      "rolesPage": {
+        "target": "/app/roles",
+        "finalPath": "/app/roles",
+        "headline": "角色权限",
+        "banners": []
+      },
+      "platformTenantsBlocked": {
+        "target": "/platform/tenants",
+        "finalPath": "/platform/login",
+        "headline": "律谷",
+        "banners": []
+      },
+      "boundaryCaseDetail": {
+        "target": "/app/cases/CASE-8ZZMUZV7/detail?tab=overview",
+        "finalPath": "/app/cases/CASE-8ZZMUZV7/detail?tab=overview",
+        "headline": null,
+        "banners": []
+      },
+      "tenantCasesScope": {
+        "target": "/app/cases?scope=tenant&view=all",
+        "finalPath": "/app/cases?scope=tenant&view=all",
+        "headline": "所有案件",
+        "banners": []
+      }
+    },
+    "teamLead": {
+      "rolesPageBlocked": {
+        "target": "/app/roles",
+        "finalPath": "/app/personal-dashboard",
+        "headline": "晚上好，潘雪亮",
+        "banners": []
+      },
+      "platformTenantsBlocked": {
+        "target": "/platform/tenants",
+        "finalPath": "/platform/login",
+        "headline": "律谷",
+        "banners": []
+      },
+      "teamCasesScope": {
+        "target": "/app/cases?scope=team&view=all",
+        "finalPath": "/app/cases?scope=team&view=all",
+        "headline": "团队案件",
+        "banners": []
+      }
+    },
+    "member": {
+      "rolesPageBlocked": {
+        "target": "/app/roles",
+        "finalPath": "/app/personal-dashboard",
+        "headline": "晚上好，赵章军",
+        "banners": []
+      },
+      "boundaryCaseDetailBlocked": {
+        "target": "/app/cases/CASE-8ZZMUZV7/detail?tab=overview",
+        "finalPath": "/app/cases/CASE-8ZZMUZV7/detail?tab=overview",
+        "headline": null,
+        "banners": []
+      },
+      "mineCasesScope": {
+        "target": "/app/cases?scope=mine&view=all",
+        "finalPath": "/app/cases?scope=mine&view=all",
+        "headline": "我的案件",
+        "banners": []
+      }
+    },
+    "platformAdmin": {
+      "tenantsPage": {
+        "target": "/platform/tenants",
+        "finalPath": "/platform/tenants",
+        "headline": "租户管理",
+        "banners": []
+      },
+      "auditPage": {
+        "target": "/platform/audit",
+        "finalPath": "/platform/audit",
+        "headline": "📋 平台审计台账",
+        "banners": []
+      }
+    }
+  },
+  "highRisk": {
+    "fixture": {
+      "create": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "caseId": "CASE-8R2P8XR3",
+        "manualCaseNo": "IA-1779195344378"
+      }
+    },
+    "actions": {
+      "memberChange": {
+        "add": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null,
+          "memberId": "659"
+        },
+        "update": {
+          "status": 500,
+          "ok": false,
+          "code": "CONFIG_ERROR",
+          "message": "数据库结构缺失: case_members",
+          "memberId": "659"
+        },
+        "remove": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null,
+          "memberId": "659"
+        },
+        "audit": {
+          "add": null,
+          "update": null,
+          "remove": null
+        }
+      },
+      "caseClose": {
+        "close": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null
+        },
+        "archiveReadiness": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null
+        },
+        "audit": null
+      },
+      "archiveFinalize": {
+        "finalize": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null
+        },
+        "audit": null
+      },
+      "roleBoundarySave": {
+        "readBeforeSave": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null,
+          "itemCount": 6
+        },
+        "save": {
+          "status": 400,
+          "ok": false,
+          "code": "BAD_REQUEST",
+          "message": "请求参数不合法",
+          "roleCode": "TEAM_ADMIN",
+          "requestedRoleCode": "CASE_MANAGER",
+          "boundaryRoleCodes": [
+            "TEAM_ADMIN",
+            "TENANT_EXEC_LAWYER",
+            "TENANT_FINANCE_SPECIALIST",
+            "TENANT_INVESTIGATOR",
+            "TENANT_LAWYER_ASSISTANT",
+            "TENANT_TEAM_LEAD"
+          ],
+          "saveMode": "fallback-first-existing-role"
+        },
+        "auditTrail": {
+          "status": 200,
+          "ok": true,
+          "code": "OK",
+          "message": null,
+          "itemCount": 0
+        },
+        "audit": null
+      },
+      "caseExport": {
+        "export": {
+          "status": 200,
+          "ok": true,
+          "contentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "contentDisposition": "attachment; filename*=UTF-8''%E6%A1%88%E4%BB%B6%E5%AF%BC%E5%87%BA_all_20260519_112%E4%BB%B6.xlsx",
+          "byteLength": 131035
+        },
+        "audit": null
+      }
+    },
+    "cleanup": {
+      "delete": {
+        "status": 200,
+        "ok": true,
+        "code": "OK",
+        "message": null,
+        "caseId": "CASE-8R2P8XR3"
+      },
+      "audit": null
+    },
+    "auditProbe": {
+      "byCase": [],
+      "byActor": [
+        {
+          "action_code": "CASE_DELETED",
+          "target_type": "CASE",
+          "target_id": "CASE-U377AVMU",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-19T11:39:16.528Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-U377AVMU",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-19T11:39:05.393Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-2SDG2VT7",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.438Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-FBMPYC68",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.382Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-GN8PLGRY",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.307Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-DFF9YJFZ",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.250Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-NEPTQKSJ",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.154Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-UA6V82RD",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.098Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-NJ67FYVG",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:46.042Z"
+        },
+        {
+          "action_code": "CASE_CREATED",
+          "target_type": "CASE",
+          "target_id": "CASE-FJVL8ULR",
+          "result_code": "SUCCESS",
+          "created_at": "2026-05-12T23:07:45.985Z"
+        }
+      ]
+    }
+  },
+  "summary": {
+    "blockingIssueClosed": true,
+    "productionUntouchedConfirmedSeparately": true,
+    "roleBoundarySmokeLegacyScriptUsable": false,
+    "legacySmokeFailure": "failed to find a role-matrix sample case"
+  }
+}

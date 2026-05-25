@@ -27,7 +27,7 @@ export const CHAIN_NODE_META: Record<ChainNode, {
   MY_CASES:      { label: '我的案件', icon: '💼', path: '/app/cases?view=all&scope=mine',     description: '个人案件空间' },
   MY_TASKS:      { label: '我的任务', icon: '📌', path: '/app/personal-dashboard?tab=tasks',     description: '动作驱动面' },
   BATTLE_CENTER: { label: '作战中心', icon: '🎯', path: '',                  description: '个案深处理引擎' },
-  DASHBOARD:     { label: '案件总监', icon: '📊', path: '/app/dashboard',    description: '俯视管理层' },
+  DASHBOARD:     { label: '案件中心', icon: '📊', path: '/app/cases',        description: '案件统一入口' },
 }
 
 /** 主链路顺序（非严格线性，实为闭环，此处用于面包屑排序） */
@@ -43,10 +43,10 @@ export type ChainOrigin = 'my-cases' | 'my-tasks' | 'dashboard' | 'create' | 'ca
 export const ORIGIN_BACK_ROUTES: Record<ChainOrigin, { to: RouteLocationRaw; label: string }> = {
   'my-cases':  { to: { name: 'cases', query: { view: 'all', scope: 'mine' } }, label: '返回我的案件' },
   'my-tasks':  { to: { name: 'personal-dashboard' }, label: '返回我的任务' },
-  'dashboard': { to: { name: 'dashboard' }, label: '返回案件总监' },
-  'create':    { to: { name: 'cases', query: { view: 'all', scope: 'mine' } }, label: '返回我的案件' },
-  'cases':     { to: { name: 'cases', query: { view: 'all', scope: 'team' } }, label: '返回团队案件' },
-  'direct':    { to: { name: 'cases', query: { view: 'all', scope: 'mine' } }, label: '返回我的案件' },
+  'dashboard': { to: { name: 'cases' }, label: '返回案件中心' },
+  'create':    { to: { name: 'cases' }, label: '返回案件中心' },
+  'cases':     { to: { name: 'cases' }, label: '返回案件中心' },
+  'direct':    { to: { name: 'cases' }, label: '返回案件中心' },
 }
 
 // ═══════════════════════════════════════════

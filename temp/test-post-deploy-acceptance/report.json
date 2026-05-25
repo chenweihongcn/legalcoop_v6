@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-05-22T00:00:57.854Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "tenantSlug": "test",
+  "status": "failed",
+  "failedStage": "live-role-boundary-smoke",
+  "environment": {
+    "baseUrl": "https://test.legalcoop.cn",
+    "tenantSlug": "test",
+    "crossTenantSlug": "liangjian",
+    "platformUser": "admin",
+    "platformPasswordPresent": true,
+    "playwrightHeadless": true,
+    "playwrightSlowMo": "0",
+    "gateAccounts": {
+      "systemAdminCandidate": "admin",
+      "businessLead": "panxueliang",
+      "tenantFullView": "scopefullview",
+      "leadLawyer": "zhangchunxi",
+      "assistant": "zhaozhangjun",
+      "sameTenantNonMember": "luxiaoman",
+      "crossTenantAdmin": "admin"
+    },
+    "remote": {
+      "host": "legalcoop.cn",
+      "user": "root",
+      "apiDir": "/opt/legalcoop-test/legalcoop-api-node",
+      "dbHost": "localhost",
+      "dbPort": "5432",
+      "dbName": "legalcoop",
+      "dbUser": "legalcoop",
+      "dbPasswordPresent": true,
+      "sshPasswordSource": "env:SSH_PASSWORD"
+    },
+    "missing": []
+  },
+  "artifacts": {
+    "reportFile": "i:\\LegalCoop_v6\\temp\\test-post-deploy-acceptance\\report.json",
+    "summaryFile": "i:\\LegalCoop_v6\\temp\\test-post-deploy-acceptance\\summary.md",
+    "liveRoleBoundaryReportFile": "i:\\LegalCoop_v6\\legalcoop-web\\temp\\live-role-boundary-smoke\\report.json",
+    "proceedingsGateReportFile": "i:\\LegalCoop_v6\\temp\\proceedings-convert-phase1\\report.json",
+    "proceedingsGateSummaryFile": "i:\\LegalCoop_v6\\temp\\proceedings-convert-phase1\\summary.md",
+    "proceedingsApiReportFile": "i:\\LegalCoop_v6\\temp\\proceedings-convert-phase1\\api-report.json",
+    "proceedingsBrowserReportFile": "i:\\LegalCoop_v6\\temp\\proceedings-convert-phase1\\browser-report.json"
+  },
+  "steps": {
+    "testDomainHealth": {
+      "status": 200,
+      "httpStatus": 200,
+      "url": "https://test.legalcoop.cn/api/public/tenants/check?slug=test",
+      "ok": true,
+      "bodyPreview": "{\"exists\":true,\"tenantName\":\"test\",\"slug\":\"test\"}"
+    },
+    "liveRoleBoundarySmoke": {
+      "status": "failed",
+      "generatedAt": "2026-05-22T00:00:58.545Z",
+      "reportFile": "legalcoop-web/temp/live-role-boundary-smoke/report.json",
+      "sampleCases": null,
+      "summaryChecks": {
+        "nonMemberCaseAccessBlocked": false,
+        "crossTenantCaseAccessBlocked": false,
+        "systemAdminCandidateCaseAccessBlocked": false,
+        "businessLeadCaseAccess200": false,
+        "leadLawyerCaseAccess200": false,
+        "assistantCaseAccess200": false
+      }
+    }
+  },
+  "failure": {
+    "message": "live-role-boundary-smoke failed: exit=1",
+    "stack": "Error: live-role-boundary-smoke failed: exit=1\n    at ChildProcess.<anonymous> (file:///i:/LegalCoop_v6/legalcoop-api-node/scripts/run-test-post-deploy-acceptance.mjs:238:21)\n    at ChildProcess.emit (node:events:508:28)\n    at maybeClose (node:internal/child_process:1100:16)\n    at ChildProcess._handle.onexit (node:internal/child_process:305:5)",
+    "commandResult": {
+      "label": "live-role-boundary-smoke",
+      "command": "C:\\Program Files\\nodejs\\node.exe i:\\LegalCoop_v6\\legalcoop-web\\scripts\\live-role-boundary-smoke.mjs",
+      "cwd": "i:\\LegalCoop_v6\\legalcoop-web",
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "[smoke] platform login start\n[smoke] platform login ok\n{\n  \"ok\": false,\n  \"message\": \"user not found: test/scopefullview\",\n  \"stack\": \"Error: user not found: test/scopefullview\\n    at main (file:///i:/LegalCoop_v6/legalcoop-web/scripts/live-role-boundary-smoke.mjs:1166:22)\\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\",\n  \"generatedAt\": \"2026-05-22T00:00:58.545Z\"\n}"
+    }
+  }
+}

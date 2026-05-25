@@ -123,13 +123,47 @@ const form = ref({
 })
 
 const statementAccounts = ref<any[]>([])
+const statementAccountsLoading = ref(false)
+const statementAccountsLoadedCaseId = ref('')
+const statementAccountsError = ref('')
 
-async function fetchAccounts() {
+function resetStatementAccountsState() {
+  statementAccounts.value = []
+  statementAccountsLoading.value = false
+  statementAccountsLoadedCaseId.value = ''
+  statementAccountsError.value = ''
+}
+
+function mapStatementAccountsError(error: unknown): string {
+  const info = extractApiError(error)
+  if (info.status === 500 && /case_statement_accounts/i.test(info.message)) {
+    return '当前环境未启用银行流水账户能力，暂无法读取关联银行账户'
+  }
+  return info.message || '暂无法读取关联银行账户'
+}
+
+async function ensureStatementAccounts(force = false) {
+  if (statementAccountsLoading.value) return
+  if (!force && statementAccountsLoadedCaseId.value === props.caseId && !statementAccountsError.value) return
+
+  statementAccountsLoading.value = true
+  statementAccountsError.value = ''
   try {
     const res = await (await import('../api/client')).default.get(`/api/tenant/cases/${props.caseId}/statement-accounts`)
     statementAccounts.value = res.data.data?.items || []
-  } catch (e) { console.error('Failed to fetch statement accounts', e) }
+    statementAccountsLoadedCaseId.value = props.caseId
+  } catch (e) {
+    statementAccounts.value = []
+    statementAccountsLoadedCaseId.value = ''
+    statementAccountsError.value = mapStatementAccountsError(e)
+  } finally {
+    statementAccountsLoading.value = false
+  }
 }
+
+const shouldLoadStatementAccounts = computed(() => {
+  return showCreate.value && form.value.evidenceType === 'WRITTEN_BANK_RECORD' && form.value.createBatch
+})
 
 // ── Grouped data ──
 const filteredEvidences = computed(() => {
@@ -256,6 +290,19 @@ async function fetchList() {
 async function handleCreate() {
   creating.value = true; error.value = ''
   try {
+    if (form.value.evidenceType === 'WRITTEN_BANK_RECORD' && form.value.createBatch) {
+      await ensureStatementAccounts()
+      if (statementAccountsError.value) {
+        throw new Error(`${statementAccountsError.value}。可取消勾选后先仅登记证据`) 
+      }
+      if (!form.value.accountId) {
+        throw new Error('请选择关联银行账户')
+      }
+      if (form.value.accountId === 'NEW' && !form.value.newAccountName.trim()) {
+        throw new Error('请先填写户名')
+      }
+    }
+
     let fileId: string | undefined
     let fileName: string | undefined
     let fileContentType: string | undefined
@@ -294,7 +341,7 @@ async function handleCreate() {
           source: form.value.source === 'PARTY_PROVIDED' ? 'APPLICANT_PROVIDED' : 'OTHER'
         })
         finalAccountId = accRes.data?.data?.id
-        await fetchAccounts() // refresh accounts
+        await ensureStatementAccounts(true)
       }
       
       if (finalAccountId && finalAccountId !== 'NEW') {
@@ -395,7 +442,20 @@ function getNextStatuses(ev: EvidenceItem): { status: string; label: string }[] 
 watch(() => props.caseId, () => {
   treeTouched.value = false
   fetchList()
-  fetchAccounts()
+  resetStatementAccountsState()
+})
+
+watch(shouldLoadStatementAccounts, (shouldLoad) => {
+  if (shouldLoad) {
+    void ensureStatementAccounts()
+  }
+})
+
+watch(() => form.value.evidenceType, (nextType) => {
+  if (nextType === 'WRITTEN_BANK_RECORD') return
+  form.value.createBatch = false
+  form.value.accountId = ''
+  statementAccountsError.value = ''
 })
 
 watch(filteredEvidences, (nextList) => {
@@ -407,7 +467,6 @@ watch(filteredEvidences, (nextList) => {
 
 onMounted(() => {
   fetchList()
-  fetchAccounts()
 })
 </script>
 
@@ -479,25 +538,31 @@ onMounted(() => {
             为此证据同步创建“银行流水批次”（用于结构化调查）
           </label>
           <div v-if="form.createBatch" class="batch-fields">
-            <div class="form-group">
-              <label>关联银行账户 <span class="required">*</span></label>
-              <select v-model="form.accountId">
-                <option value="">-- 请选择账户 --</option>
-                <option v-for="a in statementAccounts" :key="a.id" :value="a.id">
-                  {{ a.accountName }} ({{ a.bankName || '未知行' }} {{ a.accountNoSuffix ? '*'+a.accountNoSuffix : '' }})
-                </option>
-                <option value="NEW">+ 新增账户记录</option>
-              </select>
+            <div v-if="statementAccountsLoading" class="batch-state-tip">正在加载关联银行账户...</div>
+            <div v-else-if="statementAccountsError" class="batch-state-tip batch-state-tip--warning">
+              {{ statementAccountsError }}。当前仍可取消勾选后先登记证据。
             </div>
-            
-            <template v-if="form.accountId === 'NEW'">
-              <div class="form-group"><label>户名 <span class="required">*</span></label><input v-model="form.newAccountName" placeholder="如：张三" /></div>
-              <div class="form-group"><label>开户行</label><input v-model="form.newBankName" placeholder="如：招商银行高新支行" /></div>
-              <div class="form-group"><label>账号尾号</label><input v-model="form.newAccountSuffix" placeholder="如：8888 (后4位)" /></div>
-            </template>
+            <template v-else>
+              <div class="form-group">
+                <label>关联银行账户 <span class="required">*</span></label>
+                <select v-model="form.accountId">
+                  <option value="">-- 请选择账户 --</option>
+                  <option v-for="a in statementAccounts" :key="a.id" :value="a.id">
+                    {{ a.accountName }} ({{ a.bankName || '未知行' }} {{ a.accountNoSuffix ? '*'+a.accountNoSuffix : '' }})
+                  </option>
+                  <option value="NEW">+ 新增账户记录</option>
+                </select>
+              </div>
+              
+              <template v-if="form.accountId === 'NEW'">
+                <div class="form-group"><label>户名 <span class="required">*</span></label><input v-model="form.newAccountName" placeholder="如：张三" /></div>
+                <div class="form-group"><label>开户行</label><input v-model="form.newBankName" placeholder="如：招商银行高新支行" /></div>
+                <div class="form-group"><label>账号尾号</label><input v-model="form.newAccountSuffix" placeholder="如：8888 (后4位)" /></div>
+              </template>
 
-            <div class="form-group"><label>流水起始日期</label><input type="date" v-model="form.batchDateFrom" /></div>
-            <div class="form-group"><label>流水截止日期</label><input type="date" v-model="form.batchDateTo" /></div>
+              <div class="form-group"><label>流水起始日期</label><input type="date" v-model="form.batchDateFrom" /></div>
+              <div class="form-group"><label>流水截止日期</label><input type="date" v-model="form.batchDateTo" /></div>
+            </template>
           </div>
         </div>
         <div class="form-group full-width">
@@ -932,6 +997,21 @@ onMounted(() => {
   gap: 10px;
   margin-top: 10px;
   padding-top: 10px;
+}
+
+.batch-state-tip {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ev-card) 84%, var(--ev-rail));
+  color: var(--ev-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.batch-state-tip--warning {
+  background: rgba(197, 29, 19, 0.08);
+  color: var(--ev-danger);
 }
 
 .ev-split {

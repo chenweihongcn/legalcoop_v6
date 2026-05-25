@@ -97,7 +97,7 @@ export function caseStageLabel(detail: CaseDetailDTO | null): string {
 
 export function caseStatusLabel(detail: CaseDetailDTO | null): string {
   if (!detail) return '待识别'
-  return getCaseHandlingStatusLabel(detail.stageCode || '', detail.status, detail.mainStatusCode, detail.lifecycleStatus)
+  return getCaseHandlingStatusLabel(detail.stageCode || '', detail.status, detail.mainStatusCode, detail.lifecycleStatus, detail.handlingStatus || undefined, detail.handlingStatusLabel || undefined)
 }
 
 export function riskTone(raw?: string | null): WorkbenchBadgeTone {

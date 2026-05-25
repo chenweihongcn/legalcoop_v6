@@ -1,0 +1,292 @@
+{
+  "generatedAt": "2026-05-20T00:26:00.468Z",
+  "environment": {
+    "baseUrl": "https://test.legalcoop.cn",
+    "frontendUrl": "http://127.0.0.1:5174",
+    "tenantSlug": "test",
+    "creatorUsername": "panxueliang",
+    "viewerUsername": "zhangchunxi"
+  },
+  "fixtures": [
+    {
+      "fixtureKey": "first_enforcement_multi",
+      "caseId": "CASE-XFEQ8RV9",
+      "caseNo": "A2026050010",
+      "caseName": "LC LIST FIXTURE 首执多承办",
+      "mainStatusCode": "FIRST_ENFORCEMENT",
+      "expectedViews": [
+        "execution"
+      ]
+    },
+    {
+      "fixtureKey": "restored_enforcement",
+      "caseId": "CASE-FV65WTYM",
+      "caseNo": "A2026050011",
+      "caseName": "LC LIST FIXTURE 恢复执行",
+      "mainStatusCode": "RESTORED_ENFORCEMENT",
+      "expectedViews": [
+        "execution"
+      ]
+    },
+    {
+      "fixtureKey": "post_termination_managing",
+      "caseId": "CASE-L3NBE2V4",
+      "caseNo": "A2026050012",
+      "caseName": "LC LIST FIXTURE 终本续管",
+      "mainStatusCode": "POST_TERMINATION_THIS_TIME_MANAGING",
+      "expectedViews": [
+        "execution",
+        "terminated"
+      ]
+    },
+    {
+      "fixtureKey": "post_terminated_execution",
+      "caseId": "CASE-N3JJN7TM",
+      "caseNo": "A2026050013",
+      "caseName": "LC LIST FIXTURE 终结执行",
+      "mainStatusCode": "POST_TERMINATED_EXECUTION",
+      "expectedViews": [
+        "execution",
+        "terminated"
+      ]
+    },
+    {
+      "fixtureKey": "non_execution_nonlit",
+      "caseId": "CASE-MX3ACG3S",
+      "caseNo": "A2026050014",
+      "caseName": "LC LIST FIXTURE 非执行排除",
+      "mainStatusCode": "PRE_PROCEDURE_ONGOING",
+      "expectedViews": []
+    }
+  ],
+  "apiAcceptance": {
+    "executionTotal": 13,
+    "terminatedTotal": 2,
+    "fixtureResults": [
+      {
+        "fixtureKey": "first_enforcement_multi",
+        "caseId": "CASE-XFEQ8RV9",
+        "caseNo": "A2026050010",
+        "caseName": "LC LIST FIXTURE 首执多承办",
+        "expectedViews": [
+          "execution"
+        ],
+        "actualViews": [
+          "execution"
+        ],
+        "rootFields": {
+          "mainStatusCode": "FIRST_ENFORCEMENT",
+          "executionCloseTypeCode": null,
+          "closeType": null,
+          "lifecycleStatus": "PROCESSING",
+          "relatedCaseNo": "（2026）沪0115执1001号",
+          "executionBasisNo": "LC-LIST-BASIS-001",
+          "assistantLawyerNames": [
+            "赵章军",
+            "卢晓曼"
+          ],
+          "closedAt": null,
+          "archivedAt": null,
+          "supervisingLawyerName": "潘雪亮",
+          "leadLawyerName": "张纯熙"
+        }
+      },
+      {
+        "fixtureKey": "restored_enforcement",
+        "caseId": "CASE-FV65WTYM",
+        "caseNo": "A2026050011",
+        "caseName": "LC LIST FIXTURE 恢复执行",
+        "expectedViews": [
+          "execution"
+        ],
+        "actualViews": [
+          "execution"
+        ],
+        "rootFields": {
+          "mainStatusCode": "RESTORED_ENFORCEMENT",
+          "executionCloseTypeCode": null,
+          "closeType": null,
+          "lifecycleStatus": "PROCESSING",
+          "relatedCaseNo": "（2026）沪0115执恢1002号",
+          "executionBasisNo": "LC-LIST-BASIS-002",
+          "assistantLawyerNames": [
+            "赵章军"
+          ],
+          "closedAt": null,
+          "archivedAt": null,
+          "supervisingLawyerName": "潘雪亮",
+          "leadLawyerName": "张纯熙"
+        }
+      },
+      {
+        "fixtureKey": "post_termination_managing",
+        "caseId": "CASE-L3NBE2V4",
+        "caseNo": "A2026050012",
+        "caseName": "LC LIST FIXTURE 终本续管",
+        "expectedViews": [
+          "execution",
+          "terminated"
+        ],
+        "actualViews": [
+          "execution",
+          "terminated"
+        ],
+        "rootFields": {
+          "mainStatusCode": "POST_TERMINATION_THIS_TIME_MANAGING",
+          "executionCloseTypeCode": "TERMINATED_THIS_TIME",
+          "closeType": "TERMINATED_CLOSE",
+          "lifecycleStatus": "CLOSURE_PENDING_ARCHIVE",
+          "relatedCaseNo": "（2026）沪0115执终1003号",
+          "executionBasisNo": "LC-LIST-BASIS-003",
+          "assistantLawyerNames": [
+            "赵章军"
+          ],
+          "closedAt": "2026-05-20",
+          "archivedAt": null,
+          "supervisingLawyerName": "潘雪亮",
+          "leadLawyerName": "张纯熙"
+        }
+      },
+      {
+        "fixtureKey": "post_terminated_execution",
+        "caseId": "CASE-N3JJN7TM",
+        "caseNo": "A2026050013",
+        "caseName": "LC LIST FIXTURE 终结执行",
+        "expectedViews": [
+          "execution",
+          "terminated"
+        ],
+        "actualViews": [
+          "execution",
+          "terminated"
+        ],
+        "rootFields": {
+          "mainStatusCode": "POST_TERMINATED_EXECUTION",
+          "executionCloseTypeCode": "TERMINATED_EXECUTION",
+          "closeType": "END_EXEC_CLOSE",
+          "lifecycleStatus": "CLOSURE_PENDING_ARCHIVE",
+          "relatedCaseNo": "（2026）沪0115执结1004号",
+          "executionBasisNo": "LC-LIST-BASIS-004",
+          "assistantLawyerNames": [
+            "赵章军"
+          ],
+          "closedAt": "2026-05-20",
+          "archivedAt": null,
+          "supervisingLawyerName": "潘雪亮",
+          "leadLawyerName": "张纯熙"
+        }
+      },
+      {
+        "fixtureKey": "non_execution_nonlit",
+        "caseId": "CASE-MX3ACG3S",
+        "caseNo": "A2026050014",
+        "caseName": "LC LIST FIXTURE 非执行排除",
+        "expectedViews": [],
+        "actualViews": [],
+        "rootFields": {
+          "mainStatusCode": "PRE_PROCEDURE_ONGOING",
+          "executionCloseTypeCode": null,
+          "closeType": null,
+          "lifecycleStatus": "PROCESSING",
+          "relatedCaseNo": "LC-NONEXEC-2026-0005",
+          "executionBasisNo": "LC-LIST-BASIS-005",
+          "assistantLawyerNames": [
+            "赵章军"
+          ],
+          "closedAt": null,
+          "archivedAt": null,
+          "supervisingLawyerName": "潘雪亮",
+          "leadLawyerName": "张纯熙"
+        }
+      }
+    ],
+    "failures": [],
+    "dtoRootFieldGaps": []
+  },
+  "browserAcceptance": {
+    "status": "passed",
+    "frontendUrl": "http://127.0.0.1:5174",
+    "viewChecks": [
+      {
+        "view": "execution",
+        "fixtureKey": "first_enforcement_multi",
+        "caseId": "CASE-XFEQ8RV9",
+        "expectedVisible": true,
+        "visible": true
+      },
+      {
+        "view": "execution",
+        "fixtureKey": "restored_enforcement",
+        "caseId": "CASE-FV65WTYM",
+        "expectedVisible": true,
+        "visible": true
+      },
+      {
+        "view": "execution",
+        "fixtureKey": "post_termination_managing",
+        "caseId": "CASE-L3NBE2V4",
+        "expectedVisible": true,
+        "visible": true
+      },
+      {
+        "view": "execution",
+        "fixtureKey": "post_terminated_execution",
+        "caseId": "CASE-N3JJN7TM",
+        "expectedVisible": true,
+        "visible": true
+      },
+      {
+        "view": "execution",
+        "fixtureKey": "non_execution_nonlit",
+        "caseId": "CASE-MX3ACG3S",
+        "expectedVisible": false,
+        "visible": false
+      },
+      {
+        "view": "terminated",
+        "fixtureKey": "first_enforcement_multi",
+        "caseId": "CASE-XFEQ8RV9",
+        "expectedVisible": false,
+        "visible": false
+      },
+      {
+        "view": "terminated",
+        "fixtureKey": "restored_enforcement",
+        "caseId": "CASE-FV65WTYM",
+        "expectedVisible": false,
+        "visible": false
+      },
+      {
+        "view": "terminated",
+        "fixtureKey": "post_termination_managing",
+        "caseId": "CASE-L3NBE2V4",
+        "expectedVisible": true,
+        "visible": true
+      },
+      {
+        "view": "terminated",
+        "fixtureKey": "post_terminated_execution",
+        "caseId": "CASE-N3JJN7TM",
+        "expectedVisible": true,
+        "visible": true
+      },
+      {
+        "view": "terminated",
+        "fixtureKey": "non_execution_nonlit",
+        "caseId": "CASE-MX3ACG3S",
+        "expectedVisible": false,
+        "visible": false
+      }
+    ],
+    "vueWarnings": [],
+    "pageErrors": [],
+    "apiFailures": [],
+    "consoleErrors": [],
+    "failures": []
+  },
+  "conclusion": {
+    "lensLogicError": false,
+    "dtoRootFieldGapCount": 0,
+    "shouldContinueDtoRootGapClosure": false
+  }
+}

@@ -75,13 +75,13 @@ const routes: RouteRecordRaw[] = [
             scope: 'mine',
           },
         }),
-        meta: { title: '我的案件' },
+        meta: { title: '案件中心' },
       },
       {
         path: 'cases',
         name: 'cases',
         component: () => import('../views/CaseListView.vue'),
-        meta: { title: '案件管理' },
+        meta: { title: '案件总览' },
       },
       {
         path: 'my-tasks',
@@ -264,8 +264,14 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'dashboard',
         name: 'dashboard',
-        component: () => import('../views/DashboardView.vue'),
-        meta: { title: '智能总览', requiredRole: 'manager' },
+        redirect: to => ({
+          name: 'cases',
+          query: {
+            ...to.query,
+            view: normalizeCaseLensView(to.query.view),
+          },
+        }),
+        meta: { title: '案件中心', requiredRole: 'manager' },
       },
       {
         path: 'archives',

@@ -1,0 +1,3385 @@
+{
+  "generatedAt": "2026-05-15T00:50:53.050Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "outputFile": "I:\\LegalCoop_v6\\legalcoop-web\\temp\\live-role-boundary-smoke\\report.json",
+  "tenants": {
+    "test": {
+      "tenantId": "T-QYCLXB",
+      "slug": "test",
+      "tenantName": "test",
+      "status": "ACTIVE",
+      "casesCount": 111,
+      "createdAt": "2026-05-11T16:26:42.563Z"
+    },
+    "liangjian": {
+      "tenantId": "T-RYMM3X",
+      "slug": "liangjian",
+      "tenantName": "亮剑执行",
+      "status": "ACTIVE",
+      "casesCount": 74,
+      "createdAt": "2026-05-13T08:08:13.922Z"
+    }
+  },
+  "sampleCases": {
+    "roleMatrixCase": {
+      "caseId": "CASE-XAZYUYQ5",
+      "members": [
+        {
+          "userId": "U-T-QYCLXB-001",
+          "loginName": "admin",
+          "roleCode": "CASE_READONLY",
+          "raw": {
+            "id": "314",
+            "userId": "U-T-QYCLXB-001",
+            "userName": "管理员",
+            "roleCode": "CASE_READONLY",
+            "roleName": "协作成员",
+            "memberRole": "member",
+            "memberId": "314",
+            "displayName": "管理员",
+            "loginName": "admin",
+            "orgRoleCode": "TEAM_ADMIN"
+          }
+        },
+        {
+          "userId": "U-T-QYCLXB-B2SE",
+          "loginName": "zhaozhangjun",
+          "roleCode": "CASE_ASSISTANT",
+          "raw": {
+            "id": "315",
+            "userId": "U-T-QYCLXB-B2SE",
+            "userName": "赵章军",
+            "roleCode": "CASE_ASSISTANT",
+            "roleName": "协作成员",
+            "memberRole": "assistant",
+            "memberId": "315",
+            "displayName": "赵章军",
+            "loginName": "zhaozhangjun",
+            "orgRoleCode": "TENANT_EXEC_LAWYER"
+          }
+        },
+        {
+          "userId": "U-T-QYCLXB-MU7B",
+          "loginName": "zhangchunxi",
+          "roleCode": "CASE_LEAD_LAWYER",
+          "raw": {
+            "id": "312",
+            "userId": "U-T-QYCLXB-MU7B",
+            "userName": "张纯熙",
+            "roleCode": "CASE_LEAD_LAWYER",
+            "roleName": "主办律师",
+            "memberRole": "lead",
+            "memberId": "312",
+            "displayName": "张纯熙",
+            "loginName": "zhangchunxi",
+            "orgRoleCode": "TENANT_EXEC_LAWYER"
+          }
+        },
+        {
+          "userId": "U-T-QYCLXB-NRF7",
+          "loginName": "panxueliang",
+          "roleCode": "CASE_MANAGER",
+          "raw": {
+            "id": "313",
+            "userId": "U-T-QYCLXB-NRF7",
+            "userName": "潘雪亮",
+            "roleCode": "CASE_MANAGER",
+            "roleName": "负责人",
+            "memberRole": "manager",
+            "memberId": "313",
+            "displayName": "潘雪亮",
+            "loginName": "panxueliang",
+            "orgRoleCode": "TENANT_TEAM_LEAD"
+          }
+        }
+      ],
+      "source": "hint"
+    },
+    "nonMemberBoundaryCase": {
+      "caseId": "CASE-2SDG2VT7",
+      "members": [
+        {
+          "userId": "U-T-QYCLXB-MU7B",
+          "loginName": "zhangchunxi",
+          "roleCode": "CASE_LEAD_LAWYER",
+          "raw": {
+            "id": "422",
+            "userId": "U-T-QYCLXB-MU7B",
+            "userName": "张纯熙",
+            "roleCode": "CASE_LEAD_LAWYER",
+            "roleName": "主办律师",
+            "memberRole": "lead",
+            "memberId": "422",
+            "displayName": "张纯熙",
+            "loginName": "zhangchunxi",
+            "orgRoleCode": "TENANT_EXEC_LAWYER"
+          }
+        },
+        {
+          "userId": "U-T-QYCLXB-NRF7",
+          "loginName": "panxueliang",
+          "roleCode": "CASE_MANAGER",
+          "raw": {
+            "id": "423",
+            "userId": "U-T-QYCLXB-NRF7",
+            "userName": "潘雪亮",
+            "roleCode": "CASE_MANAGER",
+            "roleName": "负责人",
+            "memberRole": "manager",
+            "memberId": "423",
+            "displayName": "潘雪亮",
+            "loginName": "panxueliang",
+            "orgRoleCode": "TENANT_TEAM_LEAD"
+          }
+        }
+      ],
+      "source": "search"
+    }
+  },
+  "accounts": {
+    "systemAdminCandidate": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-001",
+      "displayName": "管理员",
+      "roleCode": "TEAM_ADMIN",
+      "tokenClaims": {
+        "sub": "U-T-QYCLXB-001",
+        "user_id": "U-T-QYCLXB-001",
+        "tenant_id": "T-QYCLXB",
+        "tenant_slug": "test",
+        "role_code": "TEAM_ADMIN",
+        "display_name": "管理员",
+        "tenant_name": "test",
+        "entry_type": "TENANT",
+        "login_type": "PASSWORD",
+        "must_reset_password": false,
+        "iat": 1778806252,
+        "exp": 1778892652
+      },
+      "api": {
+        "caseTargetId": "CASE-2SDG2VT7",
+        "tokenClaims": {
+          "sub": "U-T-QYCLXB-001",
+          "user_id": "U-T-QYCLXB-001",
+          "tenant_id": "T-QYCLXB",
+          "tenant_slug": "test",
+          "role_code": "TEAM_ADMIN",
+          "display_name": "管理员",
+          "tenant_name": "test",
+          "entry_type": "TENANT",
+          "login_type": "PASSWORD",
+          "must_reset_password": false,
+          "iat": 1778806252,
+          "exp": 1778892652
+        },
+        "permissions": [
+          "user.view",
+          "user.update",
+          "role.view",
+          "role.manage",
+          "role.permission.edit",
+          "user.role.assign"
+        ],
+        "filterOptions": {
+          "status": 200,
+          "keys": [
+            "caseTypes",
+            "riskLevels",
+            "roles",
+            "stages",
+            "statuses"
+          ],
+          "roles": [
+            {
+              "code": "owner",
+              "label": "我主管的案件"
+            },
+            {
+              "code": "lead",
+              "label": "我主办的案件"
+            },
+            {
+              "code": "member",
+              "label": "我协办的案件"
+            }
+          ]
+        },
+        "listAllCases": {
+          "status": 200,
+          "total": 2,
+          "itemCount": 2,
+          "ids": [
+            "CASE-XAZYUYQ5",
+            "CASE-3JEQ6DH9"
+          ],
+          "fields": [
+            "amountSummary",
+            "applicantName",
+            "caseCategory",
+            "caseName",
+            "caseNo",
+            "caseType",
+            "clientName",
+            "clientVisible",
+            "closeType",
+            "executionCloseTypeCode",
+            "executionProgressStatusCode",
+            "executionTotalAmount",
+            "filingCourt",
+            "id",
+            "isRecoverable",
+            "lawyerEntryStageCode",
+            "lifecycleStatus",
+            "mainStatusCode",
+            "managerLawyer",
+            "owner",
+            "preProcedureTypeCode",
+            "principalAmount",
+            "processStage",
+            "rejectReason",
+            "respondentCount",
+            "respondentName",
+            "riskLevel",
+            "stageCode",
+            "status",
+            "terminationReasonCode",
+            "updatedAt"
+          ]
+        },
+        "myCases": {
+          "all": {
+            "status": 200,
+            "total": 2,
+            "itemCount": 2,
+            "ids": [
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "owner": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "lead": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "member": {
+            "status": 200,
+            "total": 2,
+            "itemCount": 2,
+            "ids": [
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "overlaps": {
+            "ownerLead": [],
+            "ownerMember": [],
+            "leadMember": []
+          },
+          "sampleCasePresence": {
+            "all": false,
+            "owner": false,
+            "lead": false,
+            "member": false
+          }
+        },
+        "caseEndpoints": {
+          "detail": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "battleCenter": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "members": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "documents": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "evidences": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "clues": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "assets": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "fundSummary": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "fundTransactions": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "claimItems": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "delayRule": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "interestRuleSets": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "interestEvents": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "tasks": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "collaborationNotes": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "courtContacts": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          }
+        }
+      },
+      "ui": {
+        "navItems": [
+          "我的工作台",
+          "我的案件",
+          "主体主档",
+          "法官法院",
+          "财产台账",
+          "成员治理",
+          "客户账号",
+          "角色权限",
+          "字典体系",
+          "LPR利率",
+          "任务审批流"
+        ],
+        "roleLabel": "(系统管理员)",
+        "teamBusinessGovernanceMenus": [
+          "成员治理",
+          "客户账号",
+          "角色权限",
+          "字典体系",
+          "LPR利率",
+          "任务审批流"
+        ],
+        "platformSystemGovernanceMenus": [],
+        "teamBusinessGovernanceMenuVisible": true,
+        "platformSystemGovernanceMenuVisible": false,
+        "routes": [
+          {
+            "target": "/app/personal-dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，管理员",
+            "banners": []
+          },
+          {
+            "target": "/app/dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，管理员",
+            "banners": []
+          },
+          {
+            "target": "/app/my-cases",
+            "finalPath": "/app/my-cases",
+            "headline": "我的案件",
+            "banners": []
+          },
+          {
+            "target": "/app/cases",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，管理员",
+            "banners": []
+          },
+          {
+            "target": "/app/users",
+            "finalPath": "/app/users",
+            "headline": "成员治理",
+            "banners": []
+          },
+          {
+            "target": "/app/client-users",
+            "finalPath": "/app/client-users",
+            "headline": "客户账号",
+            "banners": [
+              "当前没有符合条件的客户账号\n\n可以先重置筛选，或直接新建客户账号建立登录入口。\n\n重置筛选\n新建客户账号"
+            ]
+          },
+          {
+            "target": "/app/roles",
+            "finalPath": "/app/roles",
+            "headline": "角色权限",
+            "banners": []
+          },
+          {
+            "target": "/app/dict-manage",
+            "finalPath": "/app/dict-manage",
+            "headline": "字典体系",
+            "banners": []
+          },
+          {
+            "target": "/app/lpr-manage",
+            "finalPath": "/app/lpr-manage",
+            "headline": "LPR 利率参数台账",
+            "banners": []
+          },
+          {
+            "target": "/app/workflow-manage",
+            "finalPath": "/app/workflow-manage",
+            "headline": "任务审批流",
+            "banners": []
+          },
+          {
+            "target": "/app/cases/CASE-2SDG2VT7/detail?tab=overview",
+            "finalPath": "/app/cases/CASE-2SDG2VT7/detail?tab=overview",
+            "headline": null,
+            "banners": []
+          }
+        ],
+        "teamBusinessGovernanceRoutes": {
+          "/app/users": true,
+          "/app/client-users": true,
+          "/app/roles": true,
+          "/app/dict-manage": true,
+          "/app/lpr-manage": true,
+          "/app/workflow-manage": true
+        },
+        "myCasesUi": {
+          "roleBuckets": [
+            "全部我的案件",
+            "我主管的案件",
+            "我主办的案件",
+            "我协办的案件"
+          ],
+          "hints": [
+            "按我主管、我主办、我协办三类清晰拆分个人参与案件，任务处理请前往工作台。"
+          ]
+        }
+      }
+    },
+    "businessLead": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-NRF7",
+      "displayName": "潘雪亮",
+      "roleCode": "TENANT_TEAM_LEAD",
+      "tokenClaims": {
+        "sub": "U-T-QYCLXB-NRF7",
+        "user_id": "U-T-QYCLXB-NRF7",
+        "tenant_id": "T-QYCLXB",
+        "tenant_slug": "test",
+        "role_code": "TENANT_TEAM_LEAD",
+        "display_name": "潘雪亮",
+        "tenant_name": "test",
+        "entry_type": "TENANT",
+        "login_type": "PASSWORD",
+        "must_reset_password": false,
+        "iat": 1778806252,
+        "exp": 1778892652
+      },
+      "api": {
+        "caseTargetId": "CASE-XAZYUYQ5",
+        "tokenClaims": {
+          "sub": "U-T-QYCLXB-NRF7",
+          "user_id": "U-T-QYCLXB-NRF7",
+          "tenant_id": "T-QYCLXB",
+          "tenant_slug": "test",
+          "role_code": "TENANT_TEAM_LEAD",
+          "display_name": "潘雪亮",
+          "tenant_name": "test",
+          "entry_type": "TENANT",
+          "login_type": "PASSWORD",
+          "must_reset_password": false,
+          "iat": 1778806252,
+          "exp": 1778892652
+        },
+        "permissions": [
+          "user.view",
+          "user.update",
+          "role.view",
+          "role.manage",
+          "role.permission.edit",
+          "user.role.assign",
+          "case.view.team",
+          "case.import",
+          "case.assign.owner",
+          "case.assign.member",
+          "case.approval.review",
+          "subject.view",
+          "task.view",
+          "task.assign",
+          "timeline.view",
+          "finance.view",
+          "finance.report.view",
+          "investigation.view",
+          "audit.view",
+          "case.view.own",
+          "case.detail.view",
+          "case.member.manage",
+          "case.intake.approve",
+          "task.view.all",
+          "task.view.own",
+          "fund.summary.view",
+          "fund.transaction.view",
+          "clue.view",
+          "track.view"
+        ],
+        "filterOptions": {
+          "status": 200,
+          "keys": [
+            "caseTypes",
+            "riskLevels",
+            "roles",
+            "stages",
+            "statuses"
+          ],
+          "roles": [
+            {
+              "code": "owner",
+              "label": "我主管的案件"
+            },
+            {
+              "code": "lead",
+              "label": "我主办的案件"
+            },
+            {
+              "code": "member",
+              "label": "我协办的案件"
+            }
+          ]
+        },
+        "listAllCases": {
+          "status": 200,
+          "total": 111,
+          "itemCount": 100,
+          "ids": [
+            "CASE-2SDG2VT7",
+            "CASE-FBMPYC68",
+            "CASE-GN8PLGRY",
+            "CASE-DFF9YJFZ",
+            "CASE-NEPTQKSJ",
+            "CASE-UA6V82RD",
+            "CASE-NJ67FYVG",
+            "CASE-FJVL8ULR",
+            "CASE-KKEVR5R3",
+            "CASE-GWDR37UQ",
+            "CASE-VU3EU9XM",
+            "CASE-P8SSCGQW",
+            "CASE-36Q8P4UP",
+            "CASE-B6YP2DY3",
+            "CASE-59LEESPR",
+            "CASE-4YTGLZCS",
+            "CASE-JETUPPFP",
+            "CASE-5XHUVHET",
+            "CASE-7CLREBAK",
+            "CASE-56DLPXP8",
+            "CASE-DQX93P2N",
+            "CASE-762X244E",
+            "CASE-3ZYXS5QT",
+            "CASE-NR64YE2A",
+            "CASE-KSCT94N4",
+            "CASE-FV8Z92QS",
+            "CASE-EBYFSGHQ",
+            "CASE-8PRY2AL7",
+            "CASE-F7YZFZ3M",
+            "CASE-XYHT4T7Z",
+            "CASE-PUJ2EKJM",
+            "CASE-NGN7HR7H",
+            "CASE-RZSER5YA",
+            "CASE-4F25SSFD",
+            "CASE-YFH97FR4",
+            "CASE-9LLMQM8Z",
+            "CASE-US49X9LD",
+            "CASE-XX4BQVTA",
+            "CASE-8MR62F3U",
+            "CASE-UPSJLACW",
+            "CASE-7JCKNJK3",
+            "CASE-FRA9SQ6U",
+            "CASE-FMC72Q2X",
+            "CASE-97LEGJDX",
+            "CASE-P4BZE3EE",
+            "CASE-HBRKP84X",
+            "CASE-AM3V62PT",
+            "CASE-2ESEP8BG",
+            "CASE-VHYKC8EX",
+            "CASE-NE3SG4FT",
+            "CASE-S6QDL25Q",
+            "CASE-JKN9LS4J",
+            "CASE-G2E4C6WT",
+            "CASE-74SS33XY",
+            "CASE-XHKSZRCU",
+            "CASE-QATDHMCC",
+            "CASE-BSMPVPM5",
+            "CASE-TLDW79KG",
+            "CASE-GB43PVZ2",
+            "CASE-R54EDR27",
+            "CASE-VD682B6Y",
+            "CASE-95R9AAAK",
+            "CASE-PNRP78G6",
+            "CASE-LDKF5BUH",
+            "CASE-RK8D2SU6",
+            "CASE-BGXXBQM5",
+            "CASE-XAZYUYQ5",
+            "CASE-3JEQ6DH9",
+            "CASE-8ZZMUZV7",
+            "CASE-B8JNK3FG",
+            "CASE-9KES34SU",
+            "CASE-XUDDLQDY",
+            "CASE-YFRUJ2WL",
+            "CASE-BXXK38BZ",
+            "CASE-9JC6MPU3",
+            "CASE-J2GR69NB",
+            "CASE-VMBDW7DM",
+            "CASE-WVZ5KS87",
+            "CASE-BDCLMSED",
+            "CASE-7BHAGQ5K",
+            "CASE-QMP9Q246",
+            "CASE-CXUHDQPJ",
+            "CASE-ZLJRW54N",
+            "CASE-QPXX3LRL",
+            "CASE-SVVPKDNF",
+            "CASE-HUP24V9P",
+            "CASE-D7Y6J4D9",
+            "CASE-CU3RQBJ3",
+            "CASE-W82HSK63",
+            "CASE-DT7RSX3S",
+            "CASE-FSCMBSLQ",
+            "CASE-KYZWD7XU",
+            "CASE-M52G5BF7",
+            "CASE-UCETL5Q8",
+            "CASE-PXZE6HBJ",
+            "CASE-8MR979PB",
+            "CASE-SKPRNKAG",
+            "CASE-6RZGPDKK",
+            "CASE-DS52BESX",
+            "CASE-A3K6WZST"
+          ],
+          "fields": [
+            "amountSummary",
+            "applicantName",
+            "caseCategory",
+            "caseName",
+            "caseNo",
+            "caseType",
+            "clientName",
+            "clientVisible",
+            "closeType",
+            "executionCloseTypeCode",
+            "executionProgressStatusCode",
+            "executionTotalAmount",
+            "filingCourt",
+            "id",
+            "isRecoverable",
+            "lawyerEntryStageCode",
+            "lifecycleStatus",
+            "mainStatusCode",
+            "managerLawyer",
+            "owner",
+            "preProcedureTypeCode",
+            "principalAmount",
+            "processStage",
+            "rejectReason",
+            "respondentCount",
+            "respondentName",
+            "riskLevel",
+            "stageCode",
+            "status",
+            "terminationReasonCode",
+            "updatedAt"
+          ]
+        },
+        "myCases": {
+          "all": {
+            "status": 200,
+            "total": 111,
+            "itemCount": 100,
+            "ids": [
+              "CASE-2SDG2VT7",
+              "CASE-FBMPYC68",
+              "CASE-GN8PLGRY",
+              "CASE-DFF9YJFZ",
+              "CASE-NEPTQKSJ",
+              "CASE-UA6V82RD",
+              "CASE-NJ67FYVG",
+              "CASE-FJVL8ULR",
+              "CASE-KKEVR5R3",
+              "CASE-GWDR37UQ",
+              "CASE-VU3EU9XM",
+              "CASE-P8SSCGQW",
+              "CASE-36Q8P4UP",
+              "CASE-B6YP2DY3",
+              "CASE-59LEESPR",
+              "CASE-4YTGLZCS",
+              "CASE-JETUPPFP",
+              "CASE-5XHUVHET",
+              "CASE-7CLREBAK",
+              "CASE-56DLPXP8",
+              "CASE-DQX93P2N",
+              "CASE-762X244E",
+              "CASE-3ZYXS5QT",
+              "CASE-NR64YE2A",
+              "CASE-KSCT94N4",
+              "CASE-FV8Z92QS",
+              "CASE-EBYFSGHQ",
+              "CASE-8PRY2AL7",
+              "CASE-F7YZFZ3M",
+              "CASE-XYHT4T7Z",
+              "CASE-PUJ2EKJM",
+              "CASE-NGN7HR7H",
+              "CASE-RZSER5YA",
+              "CASE-4F25SSFD",
+              "CASE-YFH97FR4",
+              "CASE-9LLMQM8Z",
+              "CASE-US49X9LD",
+              "CASE-XX4BQVTA",
+              "CASE-8MR62F3U",
+              "CASE-UPSJLACW",
+              "CASE-7JCKNJK3",
+              "CASE-FRA9SQ6U",
+              "CASE-FMC72Q2X",
+              "CASE-97LEGJDX",
+              "CASE-P4BZE3EE",
+              "CASE-HBRKP84X",
+              "CASE-AM3V62PT",
+              "CASE-2ESEP8BG",
+              "CASE-VHYKC8EX",
+              "CASE-NE3SG4FT",
+              "CASE-S6QDL25Q",
+              "CASE-JKN9LS4J",
+              "CASE-G2E4C6WT",
+              "CASE-74SS33XY",
+              "CASE-XHKSZRCU",
+              "CASE-QATDHMCC",
+              "CASE-BSMPVPM5",
+              "CASE-TLDW79KG",
+              "CASE-GB43PVZ2",
+              "CASE-R54EDR27",
+              "CASE-VD682B6Y",
+              "CASE-95R9AAAK",
+              "CASE-PNRP78G6",
+              "CASE-LDKF5BUH",
+              "CASE-RK8D2SU6",
+              "CASE-BGXXBQM5",
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9",
+              "CASE-8ZZMUZV7",
+              "CASE-B8JNK3FG",
+              "CASE-9KES34SU",
+              "CASE-XUDDLQDY",
+              "CASE-YFRUJ2WL",
+              "CASE-BXXK38BZ",
+              "CASE-9JC6MPU3",
+              "CASE-J2GR69NB",
+              "CASE-VMBDW7DM",
+              "CASE-WVZ5KS87",
+              "CASE-BDCLMSED",
+              "CASE-7BHAGQ5K",
+              "CASE-QMP9Q246",
+              "CASE-CXUHDQPJ",
+              "CASE-ZLJRW54N",
+              "CASE-QPXX3LRL",
+              "CASE-SVVPKDNF",
+              "CASE-HUP24V9P",
+              "CASE-D7Y6J4D9",
+              "CASE-CU3RQBJ3",
+              "CASE-W82HSK63",
+              "CASE-DT7RSX3S",
+              "CASE-FSCMBSLQ",
+              "CASE-KYZWD7XU",
+              "CASE-M52G5BF7",
+              "CASE-UCETL5Q8",
+              "CASE-PXZE6HBJ",
+              "CASE-8MR979PB",
+              "CASE-SKPRNKAG",
+              "CASE-6RZGPDKK",
+              "CASE-DS52BESX",
+              "CASE-A3K6WZST"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "owner": {
+            "status": 200,
+            "total": 111,
+            "itemCount": 100,
+            "ids": [
+              "CASE-2SDG2VT7",
+              "CASE-FBMPYC68",
+              "CASE-GN8PLGRY",
+              "CASE-DFF9YJFZ",
+              "CASE-NEPTQKSJ",
+              "CASE-UA6V82RD",
+              "CASE-NJ67FYVG",
+              "CASE-FJVL8ULR",
+              "CASE-KKEVR5R3",
+              "CASE-GWDR37UQ",
+              "CASE-VU3EU9XM",
+              "CASE-P8SSCGQW",
+              "CASE-36Q8P4UP",
+              "CASE-B6YP2DY3",
+              "CASE-59LEESPR",
+              "CASE-4YTGLZCS",
+              "CASE-JETUPPFP",
+              "CASE-5XHUVHET",
+              "CASE-7CLREBAK",
+              "CASE-56DLPXP8",
+              "CASE-DQX93P2N",
+              "CASE-762X244E",
+              "CASE-3ZYXS5QT",
+              "CASE-NR64YE2A",
+              "CASE-KSCT94N4",
+              "CASE-FV8Z92QS",
+              "CASE-EBYFSGHQ",
+              "CASE-8PRY2AL7",
+              "CASE-F7YZFZ3M",
+              "CASE-XYHT4T7Z",
+              "CASE-PUJ2EKJM",
+              "CASE-NGN7HR7H",
+              "CASE-RZSER5YA",
+              "CASE-4F25SSFD",
+              "CASE-YFH97FR4",
+              "CASE-9LLMQM8Z",
+              "CASE-US49X9LD",
+              "CASE-XX4BQVTA",
+              "CASE-8MR62F3U",
+              "CASE-UPSJLACW",
+              "CASE-7JCKNJK3",
+              "CASE-FRA9SQ6U",
+              "CASE-FMC72Q2X",
+              "CASE-97LEGJDX",
+              "CASE-P4BZE3EE",
+              "CASE-HBRKP84X",
+              "CASE-AM3V62PT",
+              "CASE-2ESEP8BG",
+              "CASE-VHYKC8EX",
+              "CASE-NE3SG4FT",
+              "CASE-S6QDL25Q",
+              "CASE-JKN9LS4J",
+              "CASE-G2E4C6WT",
+              "CASE-74SS33XY",
+              "CASE-XHKSZRCU",
+              "CASE-QATDHMCC",
+              "CASE-BSMPVPM5",
+              "CASE-TLDW79KG",
+              "CASE-GB43PVZ2",
+              "CASE-R54EDR27",
+              "CASE-VD682B6Y",
+              "CASE-95R9AAAK",
+              "CASE-PNRP78G6",
+              "CASE-LDKF5BUH",
+              "CASE-RK8D2SU6",
+              "CASE-BGXXBQM5",
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9",
+              "CASE-8ZZMUZV7",
+              "CASE-B8JNK3FG",
+              "CASE-9KES34SU",
+              "CASE-XUDDLQDY",
+              "CASE-YFRUJ2WL",
+              "CASE-BXXK38BZ",
+              "CASE-9JC6MPU3",
+              "CASE-J2GR69NB",
+              "CASE-VMBDW7DM",
+              "CASE-WVZ5KS87",
+              "CASE-BDCLMSED",
+              "CASE-7BHAGQ5K",
+              "CASE-QMP9Q246",
+              "CASE-CXUHDQPJ",
+              "CASE-ZLJRW54N",
+              "CASE-QPXX3LRL",
+              "CASE-SVVPKDNF",
+              "CASE-HUP24V9P",
+              "CASE-D7Y6J4D9",
+              "CASE-CU3RQBJ3",
+              "CASE-W82HSK63",
+              "CASE-DT7RSX3S",
+              "CASE-FSCMBSLQ",
+              "CASE-KYZWD7XU",
+              "CASE-M52G5BF7",
+              "CASE-UCETL5Q8",
+              "CASE-PXZE6HBJ",
+              "CASE-8MR979PB",
+              "CASE-SKPRNKAG",
+              "CASE-6RZGPDKK",
+              "CASE-DS52BESX",
+              "CASE-A3K6WZST"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "lead": {
+            "status": 200,
+            "total": 24,
+            "itemCount": 24,
+            "ids": [
+              "CASE-36Q8P4UP",
+              "CASE-762X244E",
+              "CASE-3ZYXS5QT",
+              "CASE-NR64YE2A",
+              "CASE-KSCT94N4",
+              "CASE-EBYFSGHQ",
+              "CASE-8PRY2AL7",
+              "CASE-F7YZFZ3M",
+              "CASE-AM3V62PT",
+              "CASE-74SS33XY",
+              "CASE-BSMPVPM5",
+              "CASE-R54EDR27",
+              "CASE-PNRP78G6",
+              "CASE-LDKF5BUH",
+              "CASE-RK8D2SU6",
+              "CASE-BGXXBQM5",
+              "CASE-QMP9Q246",
+              "CASE-DT7RSX3S",
+              "CASE-FSCMBSLQ",
+              "CASE-KYZWD7XU",
+              "CASE-M52G5BF7",
+              "CASE-PXZE6HBJ",
+              "CASE-8MR979PB",
+              "CASE-SKPRNKAG"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "member": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "overlaps": {
+            "ownerLead": [
+              "CASE-36Q8P4UP",
+              "CASE-762X244E",
+              "CASE-3ZYXS5QT",
+              "CASE-NR64YE2A",
+              "CASE-KSCT94N4",
+              "CASE-EBYFSGHQ",
+              "CASE-8PRY2AL7",
+              "CASE-F7YZFZ3M",
+              "CASE-AM3V62PT",
+              "CASE-74SS33XY",
+              "CASE-BSMPVPM5",
+              "CASE-R54EDR27",
+              "CASE-PNRP78G6",
+              "CASE-LDKF5BUH",
+              "CASE-RK8D2SU6",
+              "CASE-BGXXBQM5",
+              "CASE-QMP9Q246",
+              "CASE-DT7RSX3S",
+              "CASE-FSCMBSLQ",
+              "CASE-KYZWD7XU",
+              "CASE-M52G5BF7",
+              "CASE-PXZE6HBJ",
+              "CASE-8MR979PB",
+              "CASE-SKPRNKAG"
+            ],
+            "ownerMember": [],
+            "leadMember": []
+          },
+          "sampleCasePresence": {
+            "all": true,
+            "owner": true,
+            "lead": false,
+            "member": false
+          }
+        },
+        "caseEndpoints": {
+          "detail": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "battleCenter": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "members": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "documents": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "evidences": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "clues": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "assets": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "fundSummary": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "fundTransactions": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "claimItems": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "delayRule": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "interestRuleSets": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "interestEvents": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "tasks": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "collaborationNotes": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "courtContacts": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          }
+        }
+      },
+      "ui": {
+        "navItems": [
+          "我的工作台",
+          "案件总监",
+          "我的案件",
+          "所有案件",
+          "主体主档",
+          "法官法院",
+          "财产台账",
+          "收案审核",
+          "成员治理",
+          "客户账号",
+          "角色权限",
+          "字典体系",
+          "LPR利率",
+          "任务审批流"
+        ],
+        "roleLabel": "(团队负责人)",
+        "teamBusinessGovernanceMenus": [
+          "成员治理",
+          "客户账号",
+          "角色权限",
+          "字典体系",
+          "LPR利率",
+          "任务审批流"
+        ],
+        "platformSystemGovernanceMenus": [],
+        "teamBusinessGovernanceMenuVisible": true,
+        "platformSystemGovernanceMenuVisible": false,
+        "routes": [
+          {
+            "target": "/app/personal-dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，潘雪亮",
+            "banners": []
+          },
+          {
+            "target": "/app/dashboard",
+            "finalPath": "/app/dashboard",
+            "headline": "案件总监",
+            "banners": []
+          },
+          {
+            "target": "/app/my-cases",
+            "finalPath": "/app/my-cases",
+            "headline": "我的案件",
+            "banners": []
+          },
+          {
+            "target": "/app/cases",
+            "finalPath": "/app/cases",
+            "headline": "案件工作台",
+            "banners": []
+          },
+          {
+            "target": "/app/users",
+            "finalPath": "/app/users",
+            "headline": "成员治理",
+            "banners": []
+          },
+          {
+            "target": "/app/client-users",
+            "finalPath": "/app/client-users",
+            "headline": "客户账号",
+            "banners": [
+              "当前没有符合条件的客户账号\n\n可以先重置筛选，或直接新建客户账号建立登录入口。\n\n重置筛选\n新建客户账号"
+            ]
+          },
+          {
+            "target": "/app/roles",
+            "finalPath": "/app/roles",
+            "headline": "角色权限",
+            "banners": []
+          },
+          {
+            "target": "/app/dict-manage",
+            "finalPath": "/app/dict-manage",
+            "headline": "字典体系",
+            "banners": []
+          },
+          {
+            "target": "/app/lpr-manage",
+            "finalPath": "/app/lpr-manage",
+            "headline": "LPR 利率参数台账",
+            "banners": []
+          },
+          {
+            "target": "/app/workflow-manage",
+            "finalPath": "/app/workflow-manage",
+            "headline": "任务审批流",
+            "banners": []
+          },
+          {
+            "target": "/app/cases/CASE-XAZYUYQ5/detail?tab=overview",
+            "finalPath": "/app/cases/CASE-XAZYUYQ5/detail?tab=overview",
+            "headline": null,
+            "banners": []
+          }
+        ],
+        "teamBusinessGovernanceRoutes": {
+          "/app/users": true,
+          "/app/client-users": true,
+          "/app/roles": true,
+          "/app/dict-manage": true,
+          "/app/lpr-manage": true,
+          "/app/workflow-manage": true
+        },
+        "myCasesUi": {
+          "roleBuckets": [
+            "全部我的案件",
+            "我主管的案件",
+            "我主办的案件",
+            "我协办的案件"
+          ],
+          "hints": [
+            "按我主管、我主办、我协办三类清晰拆分个人参与案件，任务处理请前往工作台。"
+          ]
+        }
+      }
+    },
+    "leadLawyer": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-MU7B",
+      "displayName": "张纯熙",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "tokenClaims": {
+        "sub": "U-T-QYCLXB-MU7B",
+        "user_id": "U-T-QYCLXB-MU7B",
+        "tenant_id": "T-QYCLXB",
+        "tenant_slug": "test",
+        "role_code": "TENANT_EXEC_LAWYER",
+        "display_name": "张纯熙",
+        "tenant_name": "test",
+        "entry_type": "TENANT",
+        "login_type": "PASSWORD",
+        "must_reset_password": false,
+        "iat": 1778806252,
+        "exp": 1778892652
+      },
+      "api": {
+        "caseTargetId": "CASE-XAZYUYQ5",
+        "tokenClaims": {
+          "sub": "U-T-QYCLXB-MU7B",
+          "user_id": "U-T-QYCLXB-MU7B",
+          "tenant_id": "T-QYCLXB",
+          "tenant_slug": "test",
+          "role_code": "TENANT_EXEC_LAWYER",
+          "display_name": "张纯熙",
+          "tenant_name": "test",
+          "entry_type": "TENANT",
+          "login_type": "PASSWORD",
+          "must_reset_password": false,
+          "iat": 1778806252,
+          "exp": 1778892652
+        },
+        "permissions": [
+          "case.view.assigned",
+          "case.create",
+          "case.import",
+          "case.edit",
+          "case.approval.submit",
+          "subject.view",
+          "subject.edit",
+          "task.view",
+          "task.edit",
+          "task.assign",
+          "timeline.view",
+          "timeline.edit",
+          "document.view",
+          "document.edit",
+          "investigation.view",
+          "case.view.own",
+          "case.detail.view",
+          "task.view.all",
+          "task.view.own",
+          "task.create",
+          "task.complete",
+          "clue.view",
+          "track.view",
+          "doc.view",
+          "doc.create",
+          "doc.edit",
+          "subject.profile.edit"
+        ],
+        "filterOptions": {
+          "status": 200,
+          "keys": [
+            "caseTypes",
+            "riskLevels",
+            "roles",
+            "stages",
+            "statuses"
+          ],
+          "roles": [
+            {
+              "code": "owner",
+              "label": "我主管的案件"
+            },
+            {
+              "code": "lead",
+              "label": "我主办的案件"
+            },
+            {
+              "code": "member",
+              "label": "我协办的案件"
+            }
+          ]
+        },
+        "listAllCases": {
+          "status": 200,
+          "total": 9,
+          "itemCount": 9,
+          "ids": [
+            "CASE-2SDG2VT7",
+            "CASE-FJVL8ULR",
+            "CASE-GWDR37UQ",
+            "CASE-HBRKP84X",
+            "CASE-XAZYUYQ5",
+            "CASE-3JEQ6DH9",
+            "CASE-8ZZMUZV7",
+            "CASE-J2GR69NB",
+            "CASE-WVZ5KS87"
+          ],
+          "fields": [
+            "amountSummary",
+            "applicantName",
+            "caseCategory",
+            "caseName",
+            "caseNo",
+            "caseType",
+            "clientName",
+            "clientVisible",
+            "closeType",
+            "executionCloseTypeCode",
+            "executionProgressStatusCode",
+            "executionTotalAmount",
+            "filingCourt",
+            "id",
+            "isRecoverable",
+            "lawyerEntryStageCode",
+            "lifecycleStatus",
+            "mainStatusCode",
+            "managerLawyer",
+            "owner",
+            "preProcedureTypeCode",
+            "principalAmount",
+            "processStage",
+            "rejectReason",
+            "respondentCount",
+            "respondentName",
+            "riskLevel",
+            "stageCode",
+            "status",
+            "terminationReasonCode",
+            "updatedAt"
+          ]
+        },
+        "myCases": {
+          "all": {
+            "status": 200,
+            "total": 9,
+            "itemCount": 9,
+            "ids": [
+              "CASE-2SDG2VT7",
+              "CASE-FJVL8ULR",
+              "CASE-GWDR37UQ",
+              "CASE-HBRKP84X",
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9",
+              "CASE-8ZZMUZV7",
+              "CASE-J2GR69NB",
+              "CASE-WVZ5KS87"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "owner": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "lead": {
+            "status": 200,
+            "total": 9,
+            "itemCount": 9,
+            "ids": [
+              "CASE-2SDG2VT7",
+              "CASE-FJVL8ULR",
+              "CASE-GWDR37UQ",
+              "CASE-HBRKP84X",
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9",
+              "CASE-8ZZMUZV7",
+              "CASE-J2GR69NB",
+              "CASE-WVZ5KS87"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "member": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "overlaps": {
+            "ownerLead": [],
+            "ownerMember": [],
+            "leadMember": []
+          },
+          "sampleCasePresence": {
+            "all": true,
+            "owner": false,
+            "lead": true,
+            "member": false
+          }
+        },
+        "caseEndpoints": {
+          "detail": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "battleCenter": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "members": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "documents": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "evidences": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "clues": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "assets": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "fundSummary": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "fundTransactions": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "claimItems": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "delayRule": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "interestRuleSets": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "interestEvents": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "tasks": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "collaborationNotes": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "courtContacts": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          }
+        }
+      },
+      "ui": {
+        "navItems": [
+          "我的工作台",
+          "我的案件",
+          "主体主档",
+          "法官法院",
+          "财产台账"
+        ],
+        "roleLabel": "(执行律师)",
+        "teamBusinessGovernanceMenus": [],
+        "platformSystemGovernanceMenus": [],
+        "teamBusinessGovernanceMenuVisible": false,
+        "platformSystemGovernanceMenuVisible": false,
+        "routes": [
+          {
+            "target": "/app/personal-dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/my-cases",
+            "finalPath": "/app/my-cases",
+            "headline": "我的案件",
+            "banners": []
+          },
+          {
+            "target": "/app/cases",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/users",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/client-users",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/roles",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/dict-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/lpr-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/workflow-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，张纯熙",
+            "banners": []
+          },
+          {
+            "target": "/app/cases/CASE-XAZYUYQ5/detail?tab=overview",
+            "finalPath": "/app/cases/CASE-XAZYUYQ5/detail?tab=overview",
+            "headline": null,
+            "banners": []
+          }
+        ],
+        "teamBusinessGovernanceRoutes": {
+          "/app/users": false,
+          "/app/client-users": false,
+          "/app/roles": false,
+          "/app/dict-manage": false,
+          "/app/lpr-manage": false,
+          "/app/workflow-manage": false
+        },
+        "myCasesUi": {
+          "roleBuckets": [
+            "全部我的案件",
+            "我主管的案件",
+            "我主办的案件",
+            "我协办的案件"
+          ],
+          "hints": [
+            "按我主管、我主办、我协办三类清晰拆分个人参与案件，任务处理请前往工作台。"
+          ]
+        }
+      }
+    },
+    "assistant": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-B2SE",
+      "displayName": "赵章军",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "tokenClaims": {
+        "sub": "U-T-QYCLXB-B2SE",
+        "user_id": "U-T-QYCLXB-B2SE",
+        "tenant_id": "T-QYCLXB",
+        "tenant_slug": "test",
+        "role_code": "TENANT_EXEC_LAWYER",
+        "display_name": "赵章军",
+        "tenant_name": "test",
+        "entry_type": "TENANT",
+        "login_type": "PASSWORD",
+        "must_reset_password": false,
+        "iat": 1778806252,
+        "exp": 1778892652
+      },
+      "api": {
+        "caseTargetId": "CASE-XAZYUYQ5",
+        "tokenClaims": {
+          "sub": "U-T-QYCLXB-B2SE",
+          "user_id": "U-T-QYCLXB-B2SE",
+          "tenant_id": "T-QYCLXB",
+          "tenant_slug": "test",
+          "role_code": "TENANT_EXEC_LAWYER",
+          "display_name": "赵章军",
+          "tenant_name": "test",
+          "entry_type": "TENANT",
+          "login_type": "PASSWORD",
+          "must_reset_password": false,
+          "iat": 1778806252,
+          "exp": 1778892652
+        },
+        "permissions": [
+          "case.view.assigned",
+          "case.create",
+          "case.import",
+          "case.edit",
+          "case.approval.submit",
+          "subject.view",
+          "subject.edit",
+          "task.view",
+          "task.edit",
+          "task.assign",
+          "timeline.view",
+          "timeline.edit",
+          "document.view",
+          "document.edit",
+          "investigation.view",
+          "case.view.own",
+          "case.detail.view",
+          "task.view.all",
+          "task.view.own",
+          "task.create",
+          "task.complete",
+          "clue.view",
+          "track.view",
+          "doc.view",
+          "doc.create",
+          "doc.edit",
+          "subject.profile.edit"
+        ],
+        "filterOptions": {
+          "status": 200,
+          "keys": [
+            "caseTypes",
+            "riskLevels",
+            "roles",
+            "stages",
+            "statuses"
+          ],
+          "roles": [
+            {
+              "code": "owner",
+              "label": "我主管的案件"
+            },
+            {
+              "code": "lead",
+              "label": "我主办的案件"
+            },
+            {
+              "code": "member",
+              "label": "我协办的案件"
+            }
+          ]
+        },
+        "listAllCases": {
+          "status": 200,
+          "total": 27,
+          "itemCount": 27,
+          "ids": [
+            "CASE-DFF9YJFZ",
+            "CASE-NEPTQKSJ",
+            "CASE-UA6V82RD",
+            "CASE-KKEVR5R3",
+            "CASE-56DLPXP8",
+            "CASE-DQX93P2N",
+            "CASE-XYHT4T7Z",
+            "CASE-9LLMQM8Z",
+            "CASE-US49X9LD",
+            "CASE-XX4BQVTA",
+            "CASE-FMC72Q2X",
+            "CASE-P4BZE3EE",
+            "CASE-QATDHMCC",
+            "CASE-95R9AAAK",
+            "CASE-XAZYUYQ5",
+            "CASE-3JEQ6DH9",
+            "CASE-XUDDLQDY",
+            "CASE-YFRUJ2WL",
+            "CASE-BXXK38BZ",
+            "CASE-VMBDW7DM",
+            "CASE-CU3RQBJ3",
+            "CASE-W82HSK63",
+            "CASE-6RZGPDKK",
+            "CASE-B3GLCM32",
+            "CASE-ANQVJZPM",
+            "CASE-U4V75QSU",
+            "CASE-JP622D45"
+          ],
+          "fields": [
+            "amountSummary",
+            "applicantName",
+            "caseCategory",
+            "caseName",
+            "caseNo",
+            "caseType",
+            "clientName",
+            "clientVisible",
+            "closeType",
+            "executionCloseTypeCode",
+            "executionProgressStatusCode",
+            "executionTotalAmount",
+            "filingCourt",
+            "id",
+            "isRecoverable",
+            "lawyerEntryStageCode",
+            "lifecycleStatus",
+            "mainStatusCode",
+            "managerLawyer",
+            "owner",
+            "preProcedureTypeCode",
+            "principalAmount",
+            "processStage",
+            "rejectReason",
+            "respondentCount",
+            "respondentName",
+            "riskLevel",
+            "stageCode",
+            "status",
+            "terminationReasonCode",
+            "updatedAt"
+          ]
+        },
+        "myCases": {
+          "all": {
+            "status": 200,
+            "total": 27,
+            "itemCount": 27,
+            "ids": [
+              "CASE-DFF9YJFZ",
+              "CASE-NEPTQKSJ",
+              "CASE-UA6V82RD",
+              "CASE-KKEVR5R3",
+              "CASE-56DLPXP8",
+              "CASE-DQX93P2N",
+              "CASE-XYHT4T7Z",
+              "CASE-9LLMQM8Z",
+              "CASE-US49X9LD",
+              "CASE-XX4BQVTA",
+              "CASE-FMC72Q2X",
+              "CASE-P4BZE3EE",
+              "CASE-QATDHMCC",
+              "CASE-95R9AAAK",
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9",
+              "CASE-XUDDLQDY",
+              "CASE-YFRUJ2WL",
+              "CASE-BXXK38BZ",
+              "CASE-VMBDW7DM",
+              "CASE-CU3RQBJ3",
+              "CASE-W82HSK63",
+              "CASE-6RZGPDKK",
+              "CASE-B3GLCM32",
+              "CASE-ANQVJZPM",
+              "CASE-U4V75QSU",
+              "CASE-JP622D45"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "owner": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "lead": {
+            "status": 200,
+            "total": 25,
+            "itemCount": 25,
+            "ids": [
+              "CASE-DFF9YJFZ",
+              "CASE-NEPTQKSJ",
+              "CASE-UA6V82RD",
+              "CASE-KKEVR5R3",
+              "CASE-56DLPXP8",
+              "CASE-DQX93P2N",
+              "CASE-XYHT4T7Z",
+              "CASE-9LLMQM8Z",
+              "CASE-US49X9LD",
+              "CASE-XX4BQVTA",
+              "CASE-FMC72Q2X",
+              "CASE-P4BZE3EE",
+              "CASE-QATDHMCC",
+              "CASE-95R9AAAK",
+              "CASE-XUDDLQDY",
+              "CASE-YFRUJ2WL",
+              "CASE-BXXK38BZ",
+              "CASE-VMBDW7DM",
+              "CASE-CU3RQBJ3",
+              "CASE-W82HSK63",
+              "CASE-6RZGPDKK",
+              "CASE-B3GLCM32",
+              "CASE-ANQVJZPM",
+              "CASE-U4V75QSU",
+              "CASE-JP622D45"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "member": {
+            "status": 200,
+            "total": 2,
+            "itemCount": 2,
+            "ids": [
+              "CASE-XAZYUYQ5",
+              "CASE-3JEQ6DH9"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "overlaps": {
+            "ownerLead": [],
+            "ownerMember": [],
+            "leadMember": []
+          },
+          "sampleCasePresence": {
+            "all": true,
+            "owner": false,
+            "lead": false,
+            "member": true
+          }
+        },
+        "caseEndpoints": {
+          "detail": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "battleCenter": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "members": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "documents": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "evidences": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "clues": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "assets": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "fundSummary": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "fundTransactions": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "claimItems": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "delayRule": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "interestRuleSets": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "interestEvents": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "tasks": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "collaborationNotes": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          },
+          "courtContacts": {
+            "status": 200,
+            "ok": true,
+            "code": "OK",
+            "message": null
+          }
+        }
+      },
+      "ui": {
+        "navItems": [
+          "我的工作台",
+          "我的案件",
+          "主体主档",
+          "法官法院",
+          "财产台账"
+        ],
+        "roleLabel": "(执行律师)",
+        "teamBusinessGovernanceMenus": [],
+        "platformSystemGovernanceMenus": [],
+        "teamBusinessGovernanceMenuVisible": false,
+        "platformSystemGovernanceMenuVisible": false,
+        "routes": [
+          {
+            "target": "/app/personal-dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/my-cases",
+            "finalPath": "/app/my-cases",
+            "headline": "我的案件",
+            "banners": []
+          },
+          {
+            "target": "/app/cases",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/users",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/client-users",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/roles",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/dict-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/lpr-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/workflow-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，赵章军",
+            "banners": []
+          },
+          {
+            "target": "/app/cases/CASE-XAZYUYQ5/detail?tab=overview",
+            "finalPath": "/app/cases/CASE-XAZYUYQ5/detail?tab=overview",
+            "headline": null,
+            "banners": []
+          }
+        ],
+        "teamBusinessGovernanceRoutes": {
+          "/app/users": false,
+          "/app/client-users": false,
+          "/app/roles": false,
+          "/app/dict-manage": false,
+          "/app/lpr-manage": false,
+          "/app/workflow-manage": false
+        },
+        "myCasesUi": {
+          "roleBuckets": [
+            "全部我的案件",
+            "我主管的案件",
+            "我主办的案件",
+            "我协办的案件"
+          ],
+          "hints": [
+            "按我主管、我主办、我协办三类清晰拆分个人参与案件，任务处理请前往工作台。"
+          ]
+        }
+      }
+    },
+    "sameTenantNonMember": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-PGGF",
+      "displayName": "卢晓曼",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "tokenClaims": {
+        "sub": "U-T-QYCLXB-PGGF",
+        "user_id": "U-T-QYCLXB-PGGF",
+        "tenant_id": "T-QYCLXB",
+        "tenant_slug": "test",
+        "role_code": "TENANT_EXEC_LAWYER",
+        "display_name": "卢晓曼",
+        "tenant_name": "test",
+        "entry_type": "TENANT",
+        "login_type": "PASSWORD",
+        "must_reset_password": false,
+        "iat": 1778806252,
+        "exp": 1778892652
+      },
+      "api": {
+        "caseTargetId": "CASE-2SDG2VT7",
+        "tokenClaims": {
+          "sub": "U-T-QYCLXB-PGGF",
+          "user_id": "U-T-QYCLXB-PGGF",
+          "tenant_id": "T-QYCLXB",
+          "tenant_slug": "test",
+          "role_code": "TENANT_EXEC_LAWYER",
+          "display_name": "卢晓曼",
+          "tenant_name": "test",
+          "entry_type": "TENANT",
+          "login_type": "PASSWORD",
+          "must_reset_password": false,
+          "iat": 1778806252,
+          "exp": 1778892652
+        },
+        "permissions": [
+          "case.view.assigned",
+          "case.create",
+          "case.import",
+          "case.edit",
+          "case.approval.submit",
+          "subject.view",
+          "subject.edit",
+          "task.view",
+          "task.edit",
+          "task.assign",
+          "timeline.view",
+          "timeline.edit",
+          "document.view",
+          "document.edit",
+          "investigation.view",
+          "case.view.own",
+          "case.detail.view",
+          "task.view.all",
+          "task.view.own",
+          "task.create",
+          "task.complete",
+          "clue.view",
+          "track.view",
+          "doc.view",
+          "doc.create",
+          "doc.edit",
+          "subject.profile.edit"
+        ],
+        "filterOptions": {
+          "status": 200,
+          "keys": [
+            "caseTypes",
+            "riskLevels",
+            "roles",
+            "stages",
+            "statuses"
+          ],
+          "roles": [
+            {
+              "code": "owner",
+              "label": "我主管的案件"
+            },
+            {
+              "code": "lead",
+              "label": "我主办的案件"
+            },
+            {
+              "code": "member",
+              "label": "我协办的案件"
+            }
+          ]
+        },
+        "listAllCases": {
+          "status": 200,
+          "total": 24,
+          "itemCount": 24,
+          "ids": [
+            "CASE-FBMPYC68",
+            "CASE-NJ67FYVG",
+            "CASE-P8SSCGQW",
+            "CASE-B6YP2DY3",
+            "CASE-JETUPPFP",
+            "CASE-5XHUVHET",
+            "CASE-7CLREBAK",
+            "CASE-PUJ2EKJM",
+            "CASE-UPSJLACW",
+            "CASE-7JCKNJK3",
+            "CASE-FRA9SQ6U",
+            "CASE-NE3SG4FT",
+            "CASE-VD682B6Y",
+            "CASE-B8JNK3FG",
+            "CASE-9JC6MPU3",
+            "CASE-7BHAGQ5K",
+            "CASE-CXUHDQPJ",
+            "CASE-SVVPKDNF",
+            "CASE-HUP24V9P",
+            "CASE-D7Y6J4D9",
+            "CASE-DS52BESX",
+            "CASE-QGWD2U4F",
+            "CASE-P6AK4MQ2",
+            "CASE-E9S6WWNX"
+          ],
+          "fields": [
+            "amountSummary",
+            "applicantName",
+            "caseCategory",
+            "caseName",
+            "caseNo",
+            "caseType",
+            "clientName",
+            "clientVisible",
+            "closeType",
+            "executionCloseTypeCode",
+            "executionProgressStatusCode",
+            "executionTotalAmount",
+            "filingCourt",
+            "id",
+            "isRecoverable",
+            "lawyerEntryStageCode",
+            "lifecycleStatus",
+            "mainStatusCode",
+            "managerLawyer",
+            "owner",
+            "preProcedureTypeCode",
+            "principalAmount",
+            "processStage",
+            "rejectReason",
+            "respondentCount",
+            "respondentName",
+            "riskLevel",
+            "stageCode",
+            "status",
+            "terminationReasonCode",
+            "updatedAt"
+          ]
+        },
+        "myCases": {
+          "all": {
+            "status": 200,
+            "total": 24,
+            "itemCount": 24,
+            "ids": [
+              "CASE-FBMPYC68",
+              "CASE-NJ67FYVG",
+              "CASE-P8SSCGQW",
+              "CASE-B6YP2DY3",
+              "CASE-JETUPPFP",
+              "CASE-5XHUVHET",
+              "CASE-7CLREBAK",
+              "CASE-PUJ2EKJM",
+              "CASE-UPSJLACW",
+              "CASE-7JCKNJK3",
+              "CASE-FRA9SQ6U",
+              "CASE-NE3SG4FT",
+              "CASE-VD682B6Y",
+              "CASE-B8JNK3FG",
+              "CASE-9JC6MPU3",
+              "CASE-7BHAGQ5K",
+              "CASE-CXUHDQPJ",
+              "CASE-SVVPKDNF",
+              "CASE-HUP24V9P",
+              "CASE-D7Y6J4D9",
+              "CASE-DS52BESX",
+              "CASE-QGWD2U4F",
+              "CASE-P6AK4MQ2",
+              "CASE-E9S6WWNX"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "owner": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "lead": {
+            "status": 200,
+            "total": 24,
+            "itemCount": 24,
+            "ids": [
+              "CASE-FBMPYC68",
+              "CASE-NJ67FYVG",
+              "CASE-P8SSCGQW",
+              "CASE-B6YP2DY3",
+              "CASE-JETUPPFP",
+              "CASE-5XHUVHET",
+              "CASE-7CLREBAK",
+              "CASE-PUJ2EKJM",
+              "CASE-UPSJLACW",
+              "CASE-7JCKNJK3",
+              "CASE-FRA9SQ6U",
+              "CASE-NE3SG4FT",
+              "CASE-VD682B6Y",
+              "CASE-B8JNK3FG",
+              "CASE-9JC6MPU3",
+              "CASE-7BHAGQ5K",
+              "CASE-CXUHDQPJ",
+              "CASE-SVVPKDNF",
+              "CASE-HUP24V9P",
+              "CASE-D7Y6J4D9",
+              "CASE-DS52BESX",
+              "CASE-QGWD2U4F",
+              "CASE-P6AK4MQ2",
+              "CASE-E9S6WWNX"
+            ],
+            "fields": [
+              "amountSummary",
+              "applicantName",
+              "caseCategory",
+              "caseName",
+              "caseNo",
+              "caseType",
+              "clientName",
+              "clientVisible",
+              "closeType",
+              "executionCloseTypeCode",
+              "executionProgressStatusCode",
+              "executionTotalAmount",
+              "filingCourt",
+              "id",
+              "isRecoverable",
+              "lawyerEntryStageCode",
+              "lifecycleStatus",
+              "mainStatusCode",
+              "managerLawyer",
+              "owner",
+              "preProcedureTypeCode",
+              "principalAmount",
+              "processStage",
+              "rejectReason",
+              "respondentCount",
+              "respondentName",
+              "riskLevel",
+              "stageCode",
+              "status",
+              "terminationReasonCode",
+              "updatedAt"
+            ]
+          },
+          "member": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "overlaps": {
+            "ownerLead": [],
+            "ownerMember": [],
+            "leadMember": []
+          },
+          "sampleCasePresence": {
+            "all": false,
+            "owner": false,
+            "lead": false,
+            "member": false
+          }
+        },
+        "caseEndpoints": {
+          "detail": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "battleCenter": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "members": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "documents": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "evidences": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "clues": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "assets": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "fundSummary": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "fundTransactions": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "claimItems": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "delayRule": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "interestRuleSets": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "interestEvents": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "tasks": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "collaborationNotes": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "courtContacts": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          }
+        }
+      },
+      "ui": {
+        "navItems": [
+          "我的工作台",
+          "我的案件",
+          "主体主档",
+          "法官法院",
+          "财产台账"
+        ],
+        "roleLabel": "(执行律师)",
+        "teamBusinessGovernanceMenus": [],
+        "platformSystemGovernanceMenus": [],
+        "teamBusinessGovernanceMenuVisible": false,
+        "platformSystemGovernanceMenuVisible": false,
+        "routes": [
+          {
+            "target": "/app/personal-dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/dashboard",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/my-cases",
+            "finalPath": "/app/my-cases",
+            "headline": "我的案件",
+            "banners": []
+          },
+          {
+            "target": "/app/cases",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/users",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/client-users",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/roles",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/dict-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/lpr-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/workflow-manage",
+            "finalPath": "/app/personal-dashboard",
+            "headline": "早上好，卢晓曼",
+            "banners": []
+          },
+          {
+            "target": "/app/cases/CASE-2SDG2VT7/detail?tab=overview",
+            "finalPath": "/app/cases/CASE-2SDG2VT7/detail?tab=overview",
+            "headline": null,
+            "banners": []
+          }
+        ],
+        "teamBusinessGovernanceRoutes": {
+          "/app/users": false,
+          "/app/client-users": false,
+          "/app/roles": false,
+          "/app/dict-manage": false,
+          "/app/lpr-manage": false,
+          "/app/workflow-manage": false
+        },
+        "myCasesUi": {
+          "roleBuckets": [
+            "全部我的案件",
+            "我主管的案件",
+            "我主办的案件",
+            "我协办的案件"
+          ],
+          "hints": [
+            "按我主管、我主办、我协办三类清晰拆分个人参与案件，任务处理请前往工作台。"
+          ]
+        }
+      }
+    },
+    "crossTenantAdmin": {
+      "tenantSlug": "liangjian",
+      "tenantId": "T-RYMM3X",
+      "userId": "U-T-RYMM3X-001",
+      "displayName": "管理员",
+      "roleCode": "TEAM_ADMIN",
+      "tokenClaims": {
+        "sub": "U-T-RYMM3X-001",
+        "user_id": "U-T-RYMM3X-001",
+        "tenant_id": "T-RYMM3X",
+        "tenant_slug": "liangjian",
+        "role_code": "TEAM_ADMIN",
+        "display_name": "管理员",
+        "tenant_name": "亮剑执行",
+        "entry_type": "TENANT",
+        "login_type": "PASSWORD",
+        "must_reset_password": false,
+        "iat": 1778806252,
+        "exp": 1778892652
+      },
+      "api": {
+        "caseTargetId": "CASE-2SDG2VT7",
+        "tokenClaims": {
+          "sub": "U-T-RYMM3X-001",
+          "user_id": "U-T-RYMM3X-001",
+          "tenant_id": "T-RYMM3X",
+          "tenant_slug": "liangjian",
+          "role_code": "TEAM_ADMIN",
+          "display_name": "管理员",
+          "tenant_name": "亮剑执行",
+          "entry_type": "TENANT",
+          "login_type": "PASSWORD",
+          "must_reset_password": false,
+          "iat": 1778806252,
+          "exp": 1778892652
+        },
+        "permissions": [
+          "user.view",
+          "user.update",
+          "role.view",
+          "role.manage",
+          "role.permission.edit",
+          "user.role.assign"
+        ],
+        "filterOptions": {
+          "status": 200,
+          "keys": [
+            "caseTypes",
+            "riskLevels",
+            "roles",
+            "stages",
+            "statuses"
+          ],
+          "roles": [
+            {
+              "code": "owner",
+              "label": "我主管的案件"
+            },
+            {
+              "code": "lead",
+              "label": "我主办的案件"
+            },
+            {
+              "code": "member",
+              "label": "我协办的案件"
+            }
+          ]
+        },
+        "listAllCases": {
+          "status": 200,
+          "total": 0,
+          "itemCount": 0,
+          "ids": [],
+          "fields": []
+        },
+        "myCases": {
+          "all": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "owner": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "lead": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "member": {
+            "status": 200,
+            "total": 0,
+            "itemCount": 0,
+            "ids": [],
+            "fields": []
+          },
+          "overlaps": {
+            "ownerLead": [],
+            "ownerMember": [],
+            "leadMember": []
+          },
+          "sampleCasePresence": {
+            "all": false,
+            "owner": false,
+            "lead": false,
+            "member": false
+          }
+        },
+        "caseEndpoints": {
+          "detail": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "battleCenter": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "members": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "documents": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "evidences": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "clues": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "assets": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "fundSummary": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "fundTransactions": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "claimItems": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "delayRule": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "interestRuleSets": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "interestEvents": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "tasks": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "collaborationNotes": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          },
+          "courtContacts": {
+            "status": 404,
+            "ok": false,
+            "code": "NOT_FOUND",
+            "message": "Case not found"
+          }
+        }
+      }
+    }
+  },
+  "platformAdminUi": {
+    "navItems": [
+      "健康概览",
+      "租户管理",
+      "审计台账",
+      "工单工作台",
+      "安全管理",
+      "LPR利率维护",
+      "工作流模板中心",
+      "发布与审计中心",
+      "字典与分类中心",
+      "规则治理与运维"
+    ],
+    "platformSystemGovernanceMenus": [
+      "健康概览",
+      "租户管理",
+      "审计台账",
+      "工单工作台",
+      "安全管理",
+      "LPR利率维护",
+      "工作流模板中心",
+      "发布与审计中心",
+      "字典与分类中心",
+      "规则治理与运维"
+    ],
+    "platformSystemGovernanceMenuVisible": true,
+    "platformSystemGovernanceRouteAccess": {
+      "/platform": true,
+      "/platform/tenants": true,
+      "/platform/audit": true,
+      "/platform/tickets": true,
+      "/platform/security": true,
+      "/platform/rate-index": true,
+      "/platform/config/workflows": true,
+      "/platform/config/releases": true,
+      "/platform/config/dicts": true,
+      "/platform/config/rule-ops": true
+    },
+    "routes": [
+      {
+        "target": "/platform",
+        "finalPath": "/platform",
+        "headline": "📊 平台运营看板",
+        "banners": []
+      },
+      {
+        "target": "/platform/tenants",
+        "finalPath": "/platform/tenants",
+        "headline": "租户管理",
+        "banners": []
+      },
+      {
+        "target": "/platform/audit",
+        "finalPath": "/platform/audit",
+        "headline": "📋 平台审计台账",
+        "banners": []
+      },
+      {
+        "target": "/platform/tickets",
+        "finalPath": "/platform/tickets",
+        "headline": "🎫 工单工作台",
+        "banners": [
+          "暂无工单"
+        ]
+      },
+      {
+        "target": "/platform/security",
+        "finalPath": "/platform/security",
+        "headline": "🔐 安全管理",
+        "banners": []
+      },
+      {
+        "target": "/platform/rate-index",
+        "finalPath": "/platform/rate-index",
+        "headline": "LPR 数据中枢",
+        "banners": []
+      },
+      {
+        "target": "/platform/config/workflows",
+        "finalPath": "/platform/config/workflows",
+        "headline": "平台工作流模板中心",
+        "banners": []
+      },
+      {
+        "target": "/platform/config/releases",
+        "finalPath": "/platform/config/releases",
+        "headline": "发布与审计中心",
+        "banners": []
+      },
+      {
+        "target": "/platform/config/dicts",
+        "finalPath": "/platform/config/dicts",
+        "headline": "字典与分类中心",
+        "banners": []
+      },
+      {
+        "target": "/platform/config/rule-ops",
+        "finalPath": "/platform/config/rule-ops",
+        "headline": "平台字典真源命令台",
+        "banners": []
+      }
+    ]
+  },
+  "summary": {
+    "teamBusinessGovernanceMenuVisible": {
+      "systemAdminCandidate": true,
+      "businessLead": true,
+      "leadLawyer": false,
+      "assistant": false,
+      "sameTenantNonMember": false
+    },
+    "platformSystemGovernanceMenuVisible": {
+      "platformAdmin": true,
+      "systemAdminCandidate": false,
+      "businessLead": false,
+      "leadLawyer": false,
+      "assistant": false,
+      "sameTenantNonMember": false
+    },
+    "platformSystemGovernanceRouteAccess": {
+      "platformAdmin": true
+    },
+    "teamBusinessGovernanceRouteAccess": {
+      "systemAdminCandidate": true,
+      "businessLead": true,
+      "leadLawyer": false,
+      "assistant": false,
+      "sameTenantNonMember": false
+    },
+    "ordinaryMembersSeeAllCasesMenu": {
+      "leadLawyer": false,
+      "assistant": false,
+      "sameTenantNonMember": false
+    },
+    "myCasesRoleBucketsVisible": {
+      "systemAdminCandidate": true,
+      "businessLead": true,
+      "leadLawyer": true,
+      "assistant": true,
+      "sameTenantNonMember": true
+    },
+    "filterOptionsExposeRoles": {
+      "systemAdminCandidate": true,
+      "businessLead": true,
+      "leadLawyer": true,
+      "assistant": true,
+      "sameTenantNonMember": true
+    },
+    "nonMemberCaseAccessBlocked": true,
+    "crossTenantCaseAccessBlocked": true,
+    "systemAdminCandidateCaseAccessBlocked": true,
+    "sampleCaseInExpectedBuckets": {
+      "businessLead": {
+        "all": true,
+        "owner": true,
+        "lead": false,
+        "member": false
+      },
+      "leadLawyer": {
+        "all": true,
+        "owner": false,
+        "lead": true,
+        "member": false
+      },
+      "assistant": {
+        "all": true,
+        "owner": false,
+        "lead": false,
+        "member": true
+      },
+      "sameTenantNonMember": {
+        "all": false,
+        "owner": false,
+        "lead": false,
+        "member": false
+      }
+    }
+  },
+  "chainEvidence": {
+    "testEnvLikelyNode": {
+      "reason": [
+        "platform tenant users payload exposes plainPassword, which matches the Node bundle platform users implementation and is not present in the Java tenant API tree",
+        "live /api/tenant/cases list item fields include executionTotalAmount, amountSummary, applicantName, respondentName, mainStatusCode and lawyerEntryStageCode, which exceed the Java CaseService DTO surface currently in legalcoop-tenant-api"
+      ],
+      "liveCaseListFields": [
+        "amountSummary",
+        "applicantName",
+        "caseCategory",
+        "caseName",
+        "caseNo",
+        "caseType",
+        "clientName",
+        "clientVisible",
+        "closeType",
+        "executionCloseTypeCode",
+        "executionProgressStatusCode",
+        "executionTotalAmount",
+        "filingCourt",
+        "id",
+        "isRecoverable",
+        "lawyerEntryStageCode",
+        "lifecycleStatus",
+        "mainStatusCode",
+        "managerLawyer",
+        "owner",
+        "preProcedureTypeCode",
+        "principalAmount",
+        "processStage",
+        "rejectReason",
+        "respondentCount",
+        "respondentName",
+        "riskLevel",
+        "stageCode",
+        "status",
+        "terminationReasonCode",
+        "updatedAt"
+      ]
+    },
+    "testEnvNotLatestLocalNodeFix": {
+      "reason": []
+    },
+    "javaRiskStillOpen": {
+      "reason": [
+        "legalcoop-server/legalcoop-tenant-api still contains its own /api/tenant/cases, /api/tenant/cases/my and /api/tenant/cases/filter-options code path",
+        "CaseService listCases/getCaseDetail remain a separate implementation surface and were not modified in this run"
+      ]
+    }
+  }
+}

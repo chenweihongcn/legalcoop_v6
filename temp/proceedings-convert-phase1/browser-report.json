@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-05-18T06:07:09.467Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "status": "failed",
+  "failedStage": "chain-a",
+  "permissionUi": {
+    "businessLead": {
+      "workspace": "nonlit",
+      "hasTurnTrial": true,
+      "hasTurnArbitration": true,
+      "modalOpened": true
+    },
+    "leadLawyer": {
+      "workspace": "nonlit",
+      "hasTurnTrial": true,
+      "hasTurnArbitration": true,
+      "modalOpened": true
+    },
+    "assistant": {
+      "workspace": "nonlit",
+      "hasTurnTrial": false,
+      "hasTurnArbitration": false,
+      "modalOpened": false
+    },
+    "systemAdminCandidate": {
+      "workspace": "nonlit",
+      "hasTurnTrial": false,
+      "hasTurnArbitration": false,
+      "modalOpened": false
+    },
+    "tenantFullView": {
+      "workspace": "nonlit",
+      "hasTurnTrial": false,
+      "hasTurnArbitration": false,
+      "modalOpened": false
+    }
+  },
+  "chainA": {
+    "initialWorkspace": "nonlit",
+    "initialIds": [
+      "680e1062-e4e9-4abe-852a-8948cacf3de5"
+    ]
+  },
+  "failure": {
+    "message": "preview banner should be visible after generating preview",
+    "stack": "Error: preview banner should be visible after generating preview\n    at assert (file:///i:/LegalCoop_v6/legalcoop-api-node/scripts/proceedings-convert-phase1-lib.mjs:141:9)\n    at openPreview (file:///i:/LegalCoop_v6/legalcoop-web/scripts/playwright-proceedings-convert-phase1-smoke.mjs:82:3)\n    at async runChainPhase (file:///i:/LegalCoop_v6/legalcoop-web/scripts/playwright-proceedings-convert-phase1-smoke.mjs:149:5)\n    at async runProceedingsConvertPhase1BrowserSmoke (file:///i:/LegalCoop_v6/legalcoop-web/scripts/playwright-proceedings-convert-phase1-smoke.mjs:244:5)\n    at async runProceedingsConvertPhase1Regression (file:///i:/LegalCoop_v6/legalcoop-api-node/scripts/run-proceedings-convert-phase1-regression.mjs:372:27)"
+  },
+  "finalCleanup": {
+    "mainCase": {
+      "deleteIds": [],
+      "rows": [
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "case_id": "CASE-A3K6J2N6",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+          "title": "Smoke程序分支-202605160423",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-16T04:23:06.866Z"
+        }
+      ]
+    },
+    "roleMatrix": {
+      "deleteIds": [
+        "b26c0869-34d4-4ab3-8966-c5995b601ac7"
+      ],
+      "rows": []
+    }
+  }
+}

@@ -1,0 +1,19 @@
+
+> legalcoop-web@0.0.0 smoke:case:create:config-step
+> node scripts/playwright-create-config-step-regression-smoke.mjs
+
+npm.cmd : [config-step-smoke] failed
+所在位置 行:1 字符: 361
++ ... eb; $output = (npm.cmd run smoke:case:create:config-step 2>&1 | Out-S ...
++                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([config-step-smoke] failed:String 
+   ) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ReferenceError: litigationCardStillSelected is not defined
+    at runPath2 (file:///I:/LegalCoop_v6/legalcoop-web/scripts/playwright-creat
+e-config-step-regression-smoke.mjs:272:5)
+    at async main (file:///I:/LegalCoop_v6/legalcoop-web/scripts/playwright-cre
+ate-config-step-regression-smoke.mjs:392:19)
+
+EXIT=1

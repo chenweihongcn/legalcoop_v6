@@ -51,7 +51,6 @@ type NavItem = {
 
 const baseNavItems: NavItem[] = [
   { key: 'personal-dashboard', path: '/app/personal-dashboard', to: '/app/personal-dashboard', label: '我的工作台', icon: '🏠', minRole: 'all' },
-  { key: 'dashboard', path: '/app/dashboard', to: '/app/dashboard', label: '智能总览', icon: '📊', minRole: 'manager' },
   { key: 'client-subjects', path: '/app/subjects', to: { path: '/app/subjects', query: { lens: 'client' } }, label: '客户管理', icon: '🤝', minRole: 'all', matchLens: 'client' },
   { key: 'debtor-subjects', path: '/app/subjects', to: { path: '/app/subjects', query: { lens: 'debtor' } }, label: '债务人管理', icon: '👤', minRole: 'all', matchLens: 'debtor' },
   { key: 'judges', path: '/app/judges', to: '/app/judges', label: '法院与法官', icon: '⚖️', minRole: 'all' },
@@ -67,47 +66,23 @@ const baseNavItems: NavItem[] = [
 ]
 
 const caseNavItems = computed<NavItem[]>(() => {
-  const items: NavItem[] = [
+  return [
     {
-      key: 'cases-mine',
+      key: 'case-center',
       path: '/app/cases',
-      to: buildCaseListLocation('all', 'mine'),
-      label: '我的案件',
+      to: buildCaseListLocation('all', resolveDefaultCaseScope(auth.isBusinessLead, auth.canViewAllBusinessCases)),
+      label: '案件中心',
       icon: '🗂️',
       minRole: 'all',
-      matchScope: 'mine',
     },
   ]
-  if (auth.isBusinessLead) {
-    items.push({
-      key: 'cases-team',
-      path: '/app/cases',
-      to: buildCaseListLocation('all', 'team'),
-      label: '团队案件',
-      icon: '👥',
-      minRole: 'all',
-      matchScope: 'team',
-    })
-  }
-  if (auth.canViewAllBusinessCases) {
-    items.push({
-      key: 'cases-tenant',
-      path: '/app/cases',
-      to: buildCaseListLocation('all', 'tenant'),
-      label: '所有案件',
-      icon: '📚',
-      minRole: 'all',
-      matchScope: 'tenant',
-    })
-  }
-  return items
 })
 
 const navItems = computed(() => {
   const allNavItems = [
-    ...baseNavItems.slice(0, 2),
+    ...baseNavItems.slice(0, 1),
     ...caseNavItems.value,
-    ...baseNavItems.slice(2),
+    ...baseNavItems.slice(1),
   ]
   return allNavItems.filter(item => {
     if (item.module && !auth.hasModuleEnabled(item.module)) return false

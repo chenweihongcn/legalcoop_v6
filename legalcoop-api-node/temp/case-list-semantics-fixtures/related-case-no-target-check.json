@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2026-05-20T00:25:21.156Z",
+  "listItems": [
+    {
+      "caseId": "CASE-XAZYUYQ5",
+      "caseNo": "A2026050003",
+      "relatedCaseNo": "NEW-ASSIST-20260512-02",
+      "mainStatusCode": "EXECUTION_APPLICATION"
+    },
+    {
+      "caseId": "CASE-3JEQ6DH9",
+      "caseNo": "A2026050002",
+      "relatedCaseNo": "SMOKE-TEAM-20260512-01",
+      "mainStatusCode": "EXECUTION_APPLICATION"
+    }
+  ],
+  "detailItems": [
+    {
+      "caseId": "CASE-XAZYUYQ5",
+      "status": 200,
+      "relatedCaseNo": "NEW-ASSIST-20260512-02",
+      "caseNo": "A2026050003"
+    },
+    {
+      "caseId": "CASE-3JEQ6DH9",
+      "status": 200,
+      "relatedCaseNo": "SMOKE-TEAM-20260512-01",
+      "caseNo": "A2026050002"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import viteConfig from './vite-config-bundle.mjs';
+import viteConfig, { startLprAutoSyncScheduler } from './vite-config-bundle.mjs';
 
 const PORT = process.env.PORT || 3000;
 
@@ -55,5 +55,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
+  startLprAutoSyncScheduler();
   console.log(`[legalcoop-api] listening on port ${PORT}`);
 });

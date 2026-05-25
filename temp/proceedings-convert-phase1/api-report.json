@@ -1,0 +1,631 @@
+{
+  "generatedAt": "2026-05-18T06:07:05.456Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "status": "passed",
+  "failedStage": null,
+  "sampleCases": {
+    "main": {
+      "caseId": "CASE-A3K6J2N6",
+      "baselineRows": [
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "case_id": "CASE-A3K6J2N6",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+          "title": "Smoke程序分支-202605160423",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-16T04:23:06.866Z"
+        }
+      ]
+    },
+    "roleMatrix": {
+      "caseId": "CASE-XAZYUYQ5",
+      "originalBaselineRows": [],
+      "workingBaselineRows": [
+        {
+          "id": "037ba2d8-013a-485b-aa76-ef6608cfa5c2",
+          "case_id": "CASE-XAZYUYQ5",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "PAYMENT_ORDER",
+          "title": "Proceedings Convert Phase1 Fixture",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-18T06:07:06.565Z"
+        }
+      ],
+      "fixtureCreated": true,
+      "fixtureSourceProceedingId": "037ba2d8-013a-485b-aa76-ef6608cfa5c2"
+    }
+  },
+  "accounts": {
+    "systemAdminCandidate": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-001",
+      "roleCode": "TEAM_ADMIN",
+      "displayName": "管理员"
+    },
+    "businessLead": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-NRF7",
+      "roleCode": "TENANT_TEAM_LEAD",
+      "displayName": "潘雪亮"
+    },
+    "tenantFullView": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-d92955b3a4be4fcf9d0c4441a56ff2aa",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "displayName": "业务全量查看测试账号"
+    },
+    "leadLawyer": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-MU7B",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "displayName": "张纯熙"
+    },
+    "assistant": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-B2SE",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "displayName": "赵章军"
+    },
+    "sameTenantNonMember": {
+      "tenantSlug": "test",
+      "tenantId": "T-QYCLXB",
+      "userId": "U-T-QYCLXB-PGGF",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "displayName": "卢晓曼"
+    },
+    "crossTenantAdmin": {
+      "tenantSlug": "liangjian",
+      "tenantId": "T-RYMM3X",
+      "userId": "U-T-RYMM3X-001",
+      "roleCode": "TEAM_ADMIN",
+      "displayName": "管理员"
+    }
+  },
+  "otherCaseId": "CASE-8ZZMUZV7",
+  "permissions": {
+    "assistant": {
+      "status": 403,
+      "code": "TENANT_ACCESS_DENIED",
+      "message": "无业务分支操作权限"
+    },
+    "tenantFullView": {
+      "status": 403,
+      "code": "TENANT_ACCESS_DENIED",
+      "message": "无业务分支操作权限"
+    },
+    "systemAdminCandidate": {
+      "status": 403,
+      "code": "TENANT_ACCESS_DENIED",
+      "message": "无业务分支操作权限"
+    },
+    "sameTenantNonMember": {
+      "status": 404,
+      "code": "NOT_FOUND",
+      "message": "案件不存在"
+    },
+    "crossTenantAdmin": {
+      "status": 404,
+      "code": "NOT_FOUND",
+      "message": "案件不存在"
+    },
+    "businessLead": {
+      "status": 201,
+      "ok": true,
+      "createdProceedingId": "83664179-b797-4735-8f14-0e211a9d14f8",
+      "promotedToPrimary": true,
+      "warnings": []
+    },
+    "businessLeadCleanup": {
+      "deleteIds": [
+        "83664179-b797-4735-8f14-0e211a9d14f8"
+      ],
+      "rows": [
+        {
+          "id": "037ba2d8-013a-485b-aa76-ef6608cfa5c2",
+          "case_id": "CASE-XAZYUYQ5",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "PAYMENT_ORDER",
+          "title": "Proceedings Convert Phase1 Fixture",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-18T06:07:06.565Z"
+        }
+      ]
+    },
+    "leadLawyer": {
+      "status": 201,
+      "ok": true,
+      "createdProceedingId": "b5fffdc3-ae02-4dd4-a75b-2b827a3cf5a7",
+      "promotedToPrimary": true,
+      "warnings": []
+    },
+    "leadLawyerCleanup": {
+      "deleteIds": [
+        "b5fffdc3-ae02-4dd4-a75b-2b827a3cf5a7"
+      ],
+      "rows": [
+        {
+          "id": "037ba2d8-013a-485b-aa76-ef6608cfa5c2",
+          "case_id": "CASE-XAZYUYQ5",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "PAYMENT_ORDER",
+          "title": "Proceedings Convert Phase1 Fixture",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-18T06:07:06.565Z"
+        }
+      ]
+    }
+  },
+  "errors": {
+    "templateMismatch": {
+      "status": 422,
+      "code": "UNPROCESSABLE_ENTITY",
+      "message": "templateKey 与来源分支类型不匹配"
+    },
+    "sourceNotFound": {
+      "status": 404,
+      "code": "NOT_FOUND",
+      "message": "来源程序分支不存在"
+    },
+    "sourceNotInCase": {
+      "status": 404,
+      "code": "NOT_FOUND",
+      "message": "来源程序分支不存在"
+    },
+    "sourceNotPrimary": {
+      "status": 409,
+      "code": "CONFLICT",
+      "message": "当前主分支已变化，请刷新后重试"
+    }
+  },
+  "phase1": {
+    "nonlitToLitigation": {
+      "status": 201,
+      "ok": true,
+      "createdProceedingId": "9637726f-8266-4d33-bd06-c65a4f1db733",
+      "promotedToPrimary": true,
+      "warnings": []
+    },
+    "litigationToExecution": {
+      "status": 201,
+      "ok": true,
+      "createdProceedingId": "4e55ebb6-90a2-45b2-bb07-2749454eccbf",
+      "promotedToPrimary": true,
+      "warnings": []
+    },
+    "dbProceedings": [
+      {
+        "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+        "case_id": "CASE-A3K6J2N6",
+        "procedure_category_l1": "NON_LITIGATION",
+        "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+        "title": "Smoke程序分支-202605160423",
+        "is_primary": false,
+        "source_type": "MANUAL",
+        "source_record_id": null,
+        "extra_data": {},
+        "created_at": "2026-05-16T04:23:06.866Z"
+      },
+      {
+        "id": "9637726f-8266-4d33-bd06-c65a4f1db733",
+        "case_id": "CASE-A3K6J2N6",
+        "procedure_category_l1": "LITIGATION",
+        "procedure_category_l2": "CIVIL_LITIGATION",
+        "title": "审判程序",
+        "is_primary": false,
+        "source_type": "WORKFLOW",
+        "source_record_id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+        "extra_data": {
+          "conversion": {
+            "sourceKind": "nonlit",
+            "targetKind": "litigation",
+            "convertedAt": "2026-05-18T06:07:07.494Z",
+            "templateKey": "nonlit_to_litigation",
+            "promoteToPrimary": true,
+            "sourceProceedingId": "680e1062-e4e9-4abe-852a-8948cacf3de5"
+          }
+        },
+        "created_at": "2026-05-18T06:07:07.494Z"
+      },
+      {
+        "id": "4e55ebb6-90a2-45b2-bb07-2749454eccbf",
+        "case_id": "CASE-A3K6J2N6",
+        "procedure_category_l1": "OTHER_PROCEDURE",
+        "procedure_category_l2": "EXECUTION",
+        "title": "执行程序",
+        "is_primary": true,
+        "source_type": "WORKFLOW",
+        "source_record_id": "9637726f-8266-4d33-bd06-c65a4f1db733",
+        "extra_data": {
+          "conversion": {
+            "sourceKind": "litigation",
+            "targetKind": "execution",
+            "convertedAt": "2026-05-18T06:07:07.573Z",
+            "templateKey": "litigation_to_execution",
+            "promoteToPrimary": true,
+            "sourceProceedingId": "9637726f-8266-4d33-bd06-c65a4f1db733"
+          },
+          "executionBasisAnchor": {
+            "docNo": "(2026)测执字001号",
+            "docType": "JUDGMENT",
+            "summary": "API smoke execution anchor"
+          }
+        },
+        "created_at": "2026-05-18T06:07:07.573Z"
+      }
+    ],
+    "apiProceedings": {
+      "status": 200,
+      "items": [
+        {
+          "id": "4e55ebb6-90a2-45b2-bb07-2749454eccbf",
+          "caseId": "CASE-A3K6J2N6",
+          "procedureCategoryL1": "OTHER_PROCEDURE",
+          "procedureCategoryL2": "EXECUTION",
+          "proceedingNo": null,
+          "title": "执行程序",
+          "filingCourt": null,
+          "causeOfAction": null,
+          "status": "ACTIVE",
+          "stageCode": null,
+          "isPrimary": true,
+          "principalAmount": null,
+          "currencyCode": "CNY",
+          "filedAt": null,
+          "closedAt": null,
+          "closeType": null,
+          "extraData": {
+            "conversion": {
+              "sourceKind": "litigation",
+              "targetKind": "execution",
+              "convertedAt": "2026-05-18T06:07:07.573Z",
+              "templateKey": "litigation_to_execution",
+              "promoteToPrimary": true,
+              "sourceProceedingId": "9637726f-8266-4d33-bd06-c65a4f1db733"
+            },
+            "executionBasisAnchor": {
+              "docNo": "(2026)测执字001号",
+              "docType": "JUDGMENT",
+              "summary": "API smoke execution anchor"
+            }
+          },
+          "createdAt": "2026-05-18T06:07:07.573Z",
+          "updatedAt": "2026-05-18T06:07:07.573Z"
+        },
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "caseId": "CASE-A3K6J2N6",
+          "procedureCategoryL1": "NON_LITIGATION",
+          "procedureCategoryL2": "NOTARIZED_DEBT_EXEC",
+          "proceedingNo": null,
+          "title": "Smoke程序分支-202605160423",
+          "filingCourt": null,
+          "causeOfAction": null,
+          "status": "ACTIVE",
+          "stageCode": null,
+          "isPrimary": false,
+          "principalAmount": null,
+          "currencyCode": "CNY",
+          "filedAt": null,
+          "closedAt": null,
+          "closeType": null,
+          "extraData": {},
+          "createdAt": "2026-05-16T04:23:06.866Z",
+          "updatedAt": "2026-05-18T06:07:07.494Z"
+        },
+        {
+          "id": "9637726f-8266-4d33-bd06-c65a4f1db733",
+          "caseId": "CASE-A3K6J2N6",
+          "procedureCategoryL1": "LITIGATION",
+          "procedureCategoryL2": "CIVIL_LITIGATION",
+          "proceedingNo": null,
+          "title": "审判程序",
+          "filingCourt": null,
+          "causeOfAction": null,
+          "status": "ACTIVE",
+          "stageCode": null,
+          "isPrimary": false,
+          "principalAmount": null,
+          "currencyCode": "CNY",
+          "filedAt": null,
+          "closedAt": null,
+          "closeType": null,
+          "extraData": {
+            "conversion": {
+              "sourceKind": "nonlit",
+              "targetKind": "litigation",
+              "convertedAt": "2026-05-18T06:07:07.494Z",
+              "templateKey": "nonlit_to_litigation",
+              "promoteToPrimary": true,
+              "sourceProceedingId": "680e1062-e4e9-4abe-852a-8948cacf3de5"
+            }
+          },
+          "createdAt": "2026-05-18T06:07:07.494Z",
+          "updatedAt": "2026-05-18T06:07:07.573Z"
+        }
+      ]
+    },
+    "assertions": {
+      "sourcePreserved": true,
+      "branchCreated": true,
+      "branchSourceTypeWorkflow": true,
+      "branchSourceRecordMatches": true,
+      "branchConversionStored": true,
+      "executionCreated": true,
+      "executionSourceTypeWorkflow": true,
+      "executionSourceRecordMatches": true,
+      "executionConversionStored": true,
+      "executionAnchorStored": true,
+      "singlePrimary": true,
+      "primaryIds": [
+        "4e55ebb6-90a2-45b2-bb07-2749454eccbf"
+      ]
+    },
+    "cleanup": {
+      "deleteIds": [
+        "9637726f-8266-4d33-bd06-c65a4f1db733",
+        "4e55ebb6-90a2-45b2-bb07-2749454eccbf"
+      ],
+      "rows": [
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "case_id": "CASE-A3K6J2N6",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+          "title": "Smoke程序分支-202605160423",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-16T04:23:06.866Z"
+        }
+      ]
+    }
+  },
+  "phase2": {
+    "nonlitToArbitration": {
+      "status": 201,
+      "ok": true,
+      "createdProceedingId": "eafa2bb0-3b49-4355-8b35-25cc65d91ae5",
+      "promotedToPrimary": true,
+      "warnings": []
+    },
+    "arbitrationToExecution": {
+      "status": 201,
+      "ok": true,
+      "createdProceedingId": "ccae2784-e781-44b1-8b3d-52c356554c4e",
+      "promotedToPrimary": true,
+      "warnings": []
+    },
+    "dbProceedings": [
+      {
+        "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+        "case_id": "CASE-A3K6J2N6",
+        "procedure_category_l1": "NON_LITIGATION",
+        "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+        "title": "Smoke程序分支-202605160423",
+        "is_primary": false,
+        "source_type": "MANUAL",
+        "source_record_id": null,
+        "extra_data": {},
+        "created_at": "2026-05-16T04:23:06.866Z"
+      },
+      {
+        "id": "eafa2bb0-3b49-4355-8b35-25cc65d91ae5",
+        "case_id": "CASE-A3K6J2N6",
+        "procedure_category_l1": "ARBITRATION",
+        "procedure_category_l2": "COMMERCIAL_ARBITRATION",
+        "title": "仲裁程序",
+        "is_primary": false,
+        "source_type": "WORKFLOW",
+        "source_record_id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+        "extra_data": {
+          "conversion": {
+            "sourceKind": "nonlit",
+            "targetKind": "arbitration",
+            "convertedAt": "2026-05-18T06:07:07.924Z",
+            "templateKey": "nonlit_to_arbitration",
+            "promoteToPrimary": true,
+            "sourceProceedingId": "680e1062-e4e9-4abe-852a-8948cacf3de5"
+          }
+        },
+        "created_at": "2026-05-18T06:07:07.924Z"
+      },
+      {
+        "id": "ccae2784-e781-44b1-8b3d-52c356554c4e",
+        "case_id": "CASE-A3K6J2N6",
+        "procedure_category_l1": "OTHER_PROCEDURE",
+        "procedure_category_l2": "EXECUTION",
+        "title": "执行程序",
+        "is_primary": true,
+        "source_type": "WORKFLOW",
+        "source_record_id": "eafa2bb0-3b49-4355-8b35-25cc65d91ae5",
+        "extra_data": {
+          "conversion": {
+            "sourceKind": "arbitration",
+            "targetKind": "execution",
+            "convertedAt": "2026-05-18T06:07:07.966Z",
+            "templateKey": "arbitration_to_execution",
+            "promoteToPrimary": true,
+            "sourceProceedingId": "eafa2bb0-3b49-4355-8b35-25cc65d91ae5"
+          },
+          "executionBasisAnchor": {
+            "docNo": "(2026)测仲执字002号",
+            "docType": "ARBITRATION_AWARD",
+            "summary": "API smoke arbitration anchor"
+          }
+        },
+        "created_at": "2026-05-18T06:07:07.966Z"
+      }
+    ],
+    "apiProceedings": {
+      "status": 200,
+      "items": [
+        {
+          "id": "ccae2784-e781-44b1-8b3d-52c356554c4e",
+          "caseId": "CASE-A3K6J2N6",
+          "procedureCategoryL1": "OTHER_PROCEDURE",
+          "procedureCategoryL2": "EXECUTION",
+          "proceedingNo": null,
+          "title": "执行程序",
+          "filingCourt": null,
+          "causeOfAction": null,
+          "status": "ACTIVE",
+          "stageCode": null,
+          "isPrimary": true,
+          "principalAmount": null,
+          "currencyCode": "CNY",
+          "filedAt": null,
+          "closedAt": null,
+          "closeType": null,
+          "extraData": {
+            "conversion": {
+              "sourceKind": "arbitration",
+              "targetKind": "execution",
+              "convertedAt": "2026-05-18T06:07:07.966Z",
+              "templateKey": "arbitration_to_execution",
+              "promoteToPrimary": true,
+              "sourceProceedingId": "eafa2bb0-3b49-4355-8b35-25cc65d91ae5"
+            },
+            "executionBasisAnchor": {
+              "docNo": "(2026)测仲执字002号",
+              "docType": "ARBITRATION_AWARD",
+              "summary": "API smoke arbitration anchor"
+            }
+          },
+          "createdAt": "2026-05-18T06:07:07.966Z",
+          "updatedAt": "2026-05-18T06:07:07.966Z"
+        },
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "caseId": "CASE-A3K6J2N6",
+          "procedureCategoryL1": "NON_LITIGATION",
+          "procedureCategoryL2": "NOTARIZED_DEBT_EXEC",
+          "proceedingNo": null,
+          "title": "Smoke程序分支-202605160423",
+          "filingCourt": null,
+          "causeOfAction": null,
+          "status": "ACTIVE",
+          "stageCode": null,
+          "isPrimary": false,
+          "principalAmount": null,
+          "currencyCode": "CNY",
+          "filedAt": null,
+          "closedAt": null,
+          "closeType": null,
+          "extraData": {},
+          "createdAt": "2026-05-16T04:23:06.866Z",
+          "updatedAt": "2026-05-18T06:07:07.924Z"
+        },
+        {
+          "id": "eafa2bb0-3b49-4355-8b35-25cc65d91ae5",
+          "caseId": "CASE-A3K6J2N6",
+          "procedureCategoryL1": "ARBITRATION",
+          "procedureCategoryL2": "COMMERCIAL_ARBITRATION",
+          "proceedingNo": null,
+          "title": "仲裁程序",
+          "filingCourt": null,
+          "causeOfAction": null,
+          "status": "ACTIVE",
+          "stageCode": null,
+          "isPrimary": false,
+          "principalAmount": null,
+          "currencyCode": "CNY",
+          "filedAt": null,
+          "closedAt": null,
+          "closeType": null,
+          "extraData": {
+            "conversion": {
+              "sourceKind": "nonlit",
+              "targetKind": "arbitration",
+              "convertedAt": "2026-05-18T06:07:07.924Z",
+              "templateKey": "nonlit_to_arbitration",
+              "promoteToPrimary": true,
+              "sourceProceedingId": "680e1062-e4e9-4abe-852a-8948cacf3de5"
+            }
+          },
+          "createdAt": "2026-05-18T06:07:07.924Z",
+          "updatedAt": "2026-05-18T06:07:07.966Z"
+        }
+      ]
+    },
+    "assertions": {
+      "sourcePreserved": true,
+      "branchCreated": true,
+      "branchSourceTypeWorkflow": true,
+      "branchSourceRecordMatches": true,
+      "branchConversionStored": true,
+      "executionCreated": true,
+      "executionSourceTypeWorkflow": true,
+      "executionSourceRecordMatches": true,
+      "executionConversionStored": true,
+      "executionAnchorStored": true,
+      "singlePrimary": true,
+      "primaryIds": [
+        "ccae2784-e781-44b1-8b3d-52c356554c4e"
+      ]
+    },
+    "cleanup": {
+      "deleteIds": [
+        "eafa2bb0-3b49-4355-8b35-25cc65d91ae5",
+        "ccae2784-e781-44b1-8b3d-52c356554c4e"
+      ],
+      "rows": [
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "case_id": "CASE-A3K6J2N6",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+          "title": "Smoke程序分支-202605160423",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-16T04:23:06.866Z"
+        }
+      ]
+    }
+  },
+  "finalCleanup": {
+    "mainCase": {
+      "deleteIds": [],
+      "rows": [
+        {
+          "id": "680e1062-e4e9-4abe-852a-8948cacf3de5",
+          "case_id": "CASE-A3K6J2N6",
+          "procedure_category_l1": "NON_LITIGATION",
+          "procedure_category_l2": "NOTARIZED_DEBT_EXEC",
+          "title": "Smoke程序分支-202605160423",
+          "is_primary": true,
+          "source_type": "MANUAL",
+          "source_record_id": null,
+          "extra_data": {},
+          "created_at": "2026-05-16T04:23:06.866Z"
+        }
+      ]
+    },
+    "roleMatrix": {
+      "deleteIds": [
+        "037ba2d8-013a-485b-aa76-ef6608cfa5c2"
+      ],
+      "rows": []
+    }
+  }
+}

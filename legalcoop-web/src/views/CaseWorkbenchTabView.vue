@@ -47,7 +47,10 @@ import {
   type WorkbenchAnchorSection,
 } from '../components/case/workbench/workbenchShared'
 
-const props = defineProps<{ caseId: string }>()
+const props = defineProps<{
+  caseId: string
+  embedded?: boolean
+}>()
 const emit = defineEmits<{
   (e: 'navigate', tab: string): void
   (e: 'refresh-detail'): void
@@ -349,11 +352,12 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <section class="wb-page theme-ops-density theme-workbench-ledger">
+  <section class="wb-page theme-ops-density theme-workbench-ledger" :class="{ 'wb-page--embedded': props.embedded }">
     <div v-if="loading" class="wb-state wb-print-surface">加载案件详情中…</div>
     <div v-else-if="error" class="wb-state wb-state--error wb-print-surface">{{ error }}</div>
     <template v-else>
       <WorkbenchStickyHeader
+        v-if="!props.embedded"
         :title="pageTitle"
         :subtitle="subtitle"
         :meta-items="headerMetaItems"
@@ -368,7 +372,7 @@ onBeforeUnmount(() => observer?.disconnect())
         </template>
       </WorkbenchStickyHeader>
 
-      <WorkbenchDashboardStrip :metrics="dashboardMetrics" :progress="dashboardProgress" />
+      <WorkbenchDashboardStrip v-if="!props.embedded" :metrics="dashboardMetrics" :progress="dashboardProgress" />
 
       <div class="wb-shell">
         <main class="wb-main">
@@ -399,6 +403,11 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 12px;
   background: var(--wb-surface, #f9fafb);
   color: var(--wb-text-body, #344054);
+}
+
+.wb-page--embedded {
+  gap: 0;
+  background: transparent;
 }
 
 .wb-shell {

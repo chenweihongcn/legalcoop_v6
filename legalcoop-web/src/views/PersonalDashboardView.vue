@@ -233,7 +233,7 @@ function getCaseCardPartyTitle(c: CaseListItemDTO, side: 'primary' | 'opposite')
 }
 
 function getCaseCardStage(c: CaseListItemDTO): string {
-  return getCaseHandlingStatusLabel(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined) || '待更新'
+  return getCaseHandlingStatusLabel(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined, c.handlingStatus || undefined, c.handlingStatusLabel || undefined) || '待更新'
 }
 
 function getCaseCardRecoveredAmount(c: CaseListItemDTO): number | null {

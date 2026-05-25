@@ -1,0 +1,30 @@
+{
+  "checkedAt": "2026-05-19T16:08:03.791Z",
+  "remoteBaseDir": "/opt/legalcoop",
+  "remoteApiDir": "/opt/legalcoop/legalcoop-api-node",
+  "remoteBundle": "/opt/legalcoop/legalcoop-api-node/vite-config-bundle.mjs",
+  "remoteServer": "/opt/legalcoop/legalcoop-api-node/server.mjs",
+  "currentBundleSha256": "9d27d8691b827bd0b277a9dfa02a46c58e485a9ea68f00548a972656393bfb07",
+  "currentServerSha256": "93cf88492f98222d3cd2e737858c8e14b981acd05880f4285d81c5332560c610",
+  "backupDir": "/opt/legalcoop/backups/pre-hotfix-platform-guard-20260519-160800",
+  "backupBundleSha256": "9d27d8691b827bd0b277a9dfa02a46c58e485a9ea68f00548a972656393bfb07",
+  "backupServerSha256": "93cf88492f98222d3cd2e737858c8e14b981acd05880f4285d81c5332560c610",
+  "localBundle": "i:\\LegalCoop_v6\\temp\\prod-platform-guard-precheck\\production-vite-config-bundle.current.mjs",
+  "localServer": "i:\\LegalCoop_v6\\temp\\prod-platform-guard-precheck\\production-server.current.mjs",
+  "pm2": {
+    "name": "legalcoop-api",
+    "pmId": 0,
+    "status": "online",
+    "restartTime": 116,
+    "pmExecPath": "/opt/legalcoop/legalcoop-api-node/server.mjs",
+    "pmCwd": "/opt/legalcoop/legalcoop-api-node",
+    "createdAt": "2026-05-19T08:58:58.761Z"
+  },
+  "marker": {
+    "hasRequirePlatformRoleHelper": true,
+    "hasLegacyPlatformRoutePath": false,
+    "hasLegacyPlatformRequireCall": false,
+    "hasLegacyPlatformTenantsRoute": false,
+    "hasLegacyPlatformDashboardRoute": false
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "ok": false,
+  "message": "user not found: test/scopefullview",
+  "stack": "Error: user not found: test/scopefullview\n    at main (file:///i:/LegalCoop_v6/legalcoop-web/scripts/live-role-boundary-smoke.mjs:1166:22)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+  "generatedAt": "2026-05-22T00:00:58.545Z"
+}

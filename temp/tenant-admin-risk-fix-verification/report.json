@@ -1,0 +1,257 @@
+{
+  "generatedAt": "2026-05-19T15:14:02.693Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "tenantId": "T-QYCLXB",
+  "accounts": {
+    "teamAdmin": {
+      "loginName": "admin",
+      "roleCode": "TEAM_ADMIN",
+      "userId": "U-T-QYCLXB-001"
+    },
+    "teamLead": {
+      "loginName": "panxueliang",
+      "roleCode": "TENANT_TEAM_LEAD",
+      "userId": "U-T-QYCLXB-NRF7"
+    },
+    "member": {
+      "loginName": "zhaozhangjun",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "userId": "U-T-QYCLXB-B2SE"
+    },
+    "extraMember": {
+      "loginName": "luxiaoman",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "userId": "U-T-QYCLXB-PGGF"
+    }
+  },
+  "case": {
+    "createStatus": 200,
+    "caseId": "CASE-4QWVWHET",
+    "caseNo": "A2026050009",
+    "createPayloadMessage": null,
+    "createPayloadCode": "OK"
+  },
+  "checks": {
+    "platformGuard": {
+      "name": "platformGuard",
+      "status": 401,
+      "ok": false,
+      "message": "Platform token required",
+      "code": "UNAUTHORIZED",
+      "expectedStatus": 401,
+      "pass": true
+    },
+    "teamLeadBoundaryRead": {
+      "name": "teamLeadBoundaryRead",
+      "status": 403,
+      "ok": false,
+      "message": "权限不足: 需要 role.manage",
+      "code": "TENANT_ACCESS_DENIED",
+      "expectedStatus": 403,
+      "pass": true
+    },
+    "memberBoundaryRead": {
+      "name": "memberBoundaryRead",
+      "status": 403,
+      "ok": false,
+      "message": "权限不足: 需要 role.manage",
+      "code": "TENANT_ACCESS_DENIED",
+      "expectedStatus": 403,
+      "pass": true
+    },
+    "teamLeadMemberAddBlocked": {
+      "name": "teamLeadMemberAddBlocked",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "expectedStatus": "informational",
+      "pass": true
+    },
+    "memberMemberAddBlocked": {
+      "name": "memberMemberAddBlocked",
+      "status": 404,
+      "ok": false,
+      "message": "Case not found",
+      "code": "NOT_FOUND",
+      "expectedStatus": "403-or-404",
+      "pass": true
+    },
+    "memberAdd": {
+      "name": "memberAdd",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true,
+      "memberId": "665",
+      "userId": "U-T-QYCLXB-B2SE"
+    },
+    "memberUpdate": {
+      "name": "memberUpdate",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true,
+      "memberId": "665"
+    },
+    "memberRemove": {
+      "name": "memberRemove",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true,
+      "memberId": "665"
+    },
+    "boundarySave": {
+      "name": "boundarySave",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true,
+      "roleCode": "TENANT_TEAM_LEAD",
+      "beforeBoundaryLevel": "TEAM",
+      "afterBoundaryLevel": "OWN"
+    },
+    "caseClose": {
+      "name": "caseClose",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true
+    },
+    "caseArchive": {
+      "name": "caseArchive",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true
+    },
+    "caseDelete": {
+      "name": "caseDelete",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "pass": true
+    }
+  },
+  "audit": {
+    "caseEvents": [
+      {
+        "actionCode": "CASE_CREATED",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "新建案件: Copilot审计验收案件643499",
+        "createdAt": "2026-05-19T15:14:03.286Z"
+      },
+      {
+        "actionCode": "CASE_MEMBER_ADD",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "新增案件成员",
+        "createdAt": "2026-05-19T15:14:03.462Z"
+      },
+      {
+        "actionCode": "CASE_MEMBER_ADD",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "新增案件成员",
+        "createdAt": "2026-05-19T15:14:03.502Z"
+      },
+      {
+        "actionCode": "CASE_MEMBER_UPDATE",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "更新案件成员角色",
+        "createdAt": "2026-05-19T15:14:03.525Z"
+      },
+      {
+        "actionCode": "CASE_MEMBER_REMOVE",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "移除案件成员",
+        "createdAt": "2026-05-19T15:14:03.547Z"
+      },
+      {
+        "actionCode": "CLOSE",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "案件结案",
+        "createdAt": "2026-05-19T15:14:03.609Z"
+      },
+      {
+        "actionCode": "ARCHIVE_FINALIZE",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "案件归档",
+        "createdAt": "2026-05-19T15:14:03.627Z"
+      },
+      {
+        "actionCode": "CASE_DELETED",
+        "targetType": "CASE",
+        "targetId": "CASE-4QWVWHET",
+        "resultCode": "SUCCESS",
+        "reason": "物理删除",
+        "createdAt": "2026-05-19T15:14:03.645Z"
+      }
+    ],
+    "roleEvents": [
+      {
+        "actionCode": "ROLE_DATA_BOUNDARY_UPDATE",
+        "targetType": "ROLE",
+        "targetId": "TENANT_TEAM_LEAD",
+        "resultCode": "SUCCESS",
+        "reason": "更新角色数据边界：TENANT_TEAM_LEAD",
+        "createdAt": "2026-05-19T15:14:03.567Z"
+      }
+    ],
+    "caseActionCodes": [
+      "CASE_CREATED",
+      "CASE_MEMBER_ADD",
+      "CASE_MEMBER_ADD",
+      "CASE_MEMBER_UPDATE",
+      "CASE_MEMBER_REMOVE",
+      "CLOSE",
+      "ARCHIVE_FINALIZE",
+      "CASE_DELETED"
+    ],
+    "roleActionCodes": [
+      "ROLE_DATA_BOUNDARY_UPDATE"
+    ],
+    "requiredCaseActions": [
+      "CASE_MEMBER_ADD",
+      "CASE_MEMBER_UPDATE",
+      "CASE_MEMBER_REMOVE",
+      "CLOSE",
+      "ARCHIVE_FINALIZE",
+      "CASE_DELETED"
+    ],
+    "missingCaseActions": [],
+    "roleBoundaryAuditPresent": true
+  },
+  "cleanup": {
+    "boundaryRestore": {
+      "name": "boundaryRestore",
+      "status": 200,
+      "ok": true,
+      "message": null,
+      "code": "OK",
+      "roleCode": "TENANT_TEAM_LEAD",
+      "restoredBoundaryLevel": "TEAM"
+    }
+  },
+  "overallPass": true
+}

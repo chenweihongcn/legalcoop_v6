@@ -29,21 +29,31 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => !!token.value)
 
+  function normalizeTenantRoleCode(rawCode: string | null | undefined): string {
+    const raw = String(rawCode || '').trim()
+    if (!raw) return ''
+    const upper = raw.toUpperCase()
+    if (['TEAM_ADMIN', 'TENANT_TEAM_ADMIN', 'ADMIN', 'ORG_ADMIN'].includes(upper)) return 'TEAM_ADMIN'
+    if (['TENANT_TEAM_LEAD', 'TEAM_LEAD'].includes(upper)) return 'TENANT_TEAM_LEAD'
+    return raw
+  }
+
   // ── Role helpers ──────────────────────────────
-  const SYSTEM_ADMIN_ROLES = ['team_admin', 'TEAM_ADMIN']
-  const BUSINESS_LEAD_ROLES = ['TENANT_TEAM_LEAD', 'team_lead', 'TEAM_LEAD']
+  const SYSTEM_ADMIN_ROLES = ['TEAM_ADMIN']
+  const BUSINESS_LEAD_ROLES = ['TENANT_TEAM_LEAD']
   const LEAD_LAWYER_ROLES = ['TENANT_EXEC_LAWYER', 'lead_lawyer', 'LEAD_LAWYER']
   const LAWYER_ROLES = ['TENANT_EXEC_LAWYER', 'lead_lawyer', 'LEAD_LAWYER', 'associate_lawyer', 'ASSOCIATE_LAWYER', 'lawyer', 'case_manager', 'case_operator', 'SENIOR_LAWYER', 'CASE_MANAGER', 'CASE_OPERATOR']
   const ASSOCIATE_ROLES = ['associate_lawyer', 'ASSOCIATE_LAWYER']
   const PARALEGAL_ROLES = ['TENANT_LAWYER_ASSISTANT', 'paralegal', 'PARALEGAL', 'assistant', 'ASSISTANT', 'restricted_viewer', 'RESTRICTED_VIEWER']
   const FINANCE_ROLES = ['TENANT_FINANCE_SPECIALIST', 'finance_officer', 'FINANCE_OFFICER']
+  const normalizedRoleCode = computed(() => normalizeTenantRoleCode(roleCode.value))
 
-  const isSystemAdmin = computed(() => SYSTEM_ADMIN_ROLES.includes(roleCode.value || ''))
-  const isBusinessLead = computed(() => BUSINESS_LEAD_ROLES.includes(roleCode.value || ''))
+  const isSystemAdmin = computed(() => SYSTEM_ADMIN_ROLES.includes(normalizedRoleCode.value))
+  const isBusinessLead = computed(() => BUSINESS_LEAD_ROLES.includes(normalizedRoleCode.value))
   const canManageSystemGovernance = computed(() => isSystemAdmin.value)
   const canManageBusinessGovernance = computed(() => isSystemAdmin.value || isBusinessLead.value)
   const canManageTeamGovernance = computed(() => isSystemAdmin.value || isBusinessLead.value)
-  const canViewAllBusinessCases = computed(() => hasExplicitPermission('case.view.all'))
+  const canViewAllBusinessCases = computed(() => isSystemAdmin.value || hasExplicitPermission('case.view.all'))
   const isAdmin = computed(() => isSystemAdmin.value)
   const isLeadLawyer = computed(() => LEAD_LAWYER_ROLES.includes(roleCode.value || ''))
   const isLawyer = computed(() => LAWYER_ROLES.includes(roleCode.value || ''))
@@ -60,12 +70,15 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const ROLE_LABELS: Record<string, string> = {
+    TEAM_ADMIN: '租户管理员',
+    TENANT_TEAM_ADMIN: '租户管理员',
     TENANT_TEAM_LEAD: '团队负责人',
     TENANT_EXEC_LAWYER: '执行律师',
     TENANT_LAWYER_ASSISTANT: '律师助理',
     TENANT_FINANCE_SPECIALIST: '财务专员',
     TENANT_INVESTIGATOR: '调查员',
-    team_lead: '团队负责人', team_admin: '系统管理员', TEAM_LEAD: '团队负责人', TEAM_ADMIN: '系统管理员',
+    team_lead: '团队负责人', team_admin: '租户管理员', TEAM_LEAD: '团队负责人',
+    tenant_team_admin: '租户管理员', admin: '租户管理员', ADMIN: '租户管理员', org_admin: '租户管理员', ORG_ADMIN: '租户管理员',
     lead_lawyer: '主办律师', LEAD_LAWYER: '主办律师',
     associate_lawyer: '执行律师', ASSOCIATE_LAWYER: '执行律师',
     lawyer: '律师', case_manager: '律师', case_operator: '律师',
@@ -76,11 +89,14 @@ export const useAuthStore = defineStore('auth', () => {
     finance_officer: '财务专员', FINANCE_OFFICER: '财务专员',
     client_viewer: '客户', CLIENT_VIEWER: '客户',
   }
-  const roleLabel = computed(() => ROLE_LABELS[roleCode.value || ''] || roleCode.value || '未知')
+  const roleLabel = computed(() => ROLE_LABELS[normalizedRoleCode.value || roleCode.value || ''] || ROLE_LABELS[roleCode.value || ''] || roleCode.value || '未知')
 
   /** Role-based permission check — uses real permissions from DB */
   function hasPermission(perm: string): boolean {
-    return permissions.value.has(perm)
+    const normalizedPerm = String(perm || '').trim()
+    if (!normalizedPerm) return false
+    if (isSystemAdmin.value && !normalizedPerm.startsWith('platform.')) return true
+    return permissions.value.has(normalizedPerm)
   }
 
   function hasExplicitPermission(perm: string): boolean {

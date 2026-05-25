@@ -13,7 +13,9 @@ import WorkflowTemplateSelectDialog from './WorkflowTemplateSelectDialog.vue'
 import WorkflowTemplateEditDialog from './WorkflowTemplateEditDialog.vue'
 import type { WorkflowTemplate } from './WorkflowTemplateSelectDialog.vue'
 
-const props = defineProps<{ caseId: string; creditorDocType?: string; selectedProceedingId?: string }>()
+type PreferredBranchKind = 'execution' | 'litigation' | 'arbitration' | 'nonlit' | ''
+
+const props = defineProps<{ caseId: string; creditorDocType?: string; selectedProceedingId?: string; preferredBranchKind?: PreferredBranchKind }>()
 const emit = defineEmits<{
   (e: 'select', proceeding: Proceeding): void
   (e: 'navigate', tab: string, subView?: string): void
@@ -173,6 +175,20 @@ function moneyCompact(v: number | null): string {
   return v.toLocaleString('zh-CN', { minimumFractionDigits: 0 })
 }
 
+function mapProceedingToBranchKind(proc: Proceeding | null): PreferredBranchKind {
+  if (!proc) return ''
+  const l1 = String(proc.procedureCategoryL1 || '').trim().toUpperCase()
+  const l2 = String(proc.procedureCategoryL2 || '').trim().toUpperCase()
+  const stageCode = String(proc.stageCode || '').trim().toUpperCase()
+  const title = `${proc.title || ''} ${proc.proceedingNo || ''}`
+
+  if (l1.includes('ARBITRATION') || l2.includes('ARBITRATION')) return 'arbitration'
+  if (l1.includes('NON_LITIGATION')) return /(EXEC|ENFORCEMENT)/.test(l2) || /执行/.test(title) ? 'execution' : 'nonlit'
+  if (l1.includes('LITIGATION') || l2.includes('LITIGATION')) return 'litigation'
+  if (/(EXEC|ENFORCEMENT)/.test(l2) || /(EXEC|ENFORCEMENT)/.test(stageCode) || /执行/.test(title)) return 'execution'
+  return ''
+}
+
 function resolvePreferredProceeding(list: Proceeding[]) {
   const requestedId = String(props.selectedProceedingId || '').trim()
   if (requestedId) {
@@ -185,8 +201,36 @@ function resolvePreferredProceeding(list: Proceeding[]) {
     if (current) return current
   }
 
-  return list.find((proc) => proc.isPrimary) || list[0] || null
+  const primary = list.find((proc) => proc.isPrimary)
+  if (primary) return primary
+
+  const preferredBranchKind = String(props.preferredBranchKind || '').trim() as PreferredBranchKind
+  if (preferredBranchKind) {
+    const branchMatch = list.find((proc) => mapProceedingToBranchKind(proc) === preferredBranchKind)
+    return branchMatch || null
+  }
+
+  return list[0] || null
 }
+
+const hasCurrentBranchGap = computed(() => {
+  const preferredBranchKind = String(props.preferredBranchKind || '').trim() as PreferredBranchKind
+  if (!preferredBranchKind || !items.value.length) return false
+  if (items.value.some((proc) => proc.isPrimary)) return false
+  return !items.value.some((proc) => mapProceedingToBranchKind(proc) === preferredBranchKind)
+})
+
+const emptyDetailTitle = computed(() => {
+  if (!items.value.length) return '当前案件暂未建立程序分支。'
+  if (hasCurrentBranchGap.value) return '当前案件暂无与现阶段口径匹配的主程序分支。'
+  return '请从左侧选择一个程序'
+})
+
+const emptyDetailHint = computed(() => {
+  if (!items.value.length) return '如需进入当前程序，请使用上方推荐程序或“+ 新增”建立对应分支。'
+  if (hasCurrentBranchGap.value) return '左侧已有分支会继续保留为历史链路；如需进入当前程序，请使用上方推荐程序或“+ 新增”。'
+  return ''
+})
 
 function syncSelectedProceeding(list = items.value) {
   const nextProceeding = resolvePreferredProceeding(list)
@@ -417,7 +461,8 @@ onMounted(fetchList)
       <!-- Empty state -->
       <div v-if="!selectedProcId" class="proc-detail--empty">
         <div class="proc-detail__empty-icon">⚖</div>
-        <p>请从左侧选择一个程序</p>
+        <p>{{ emptyDetailTitle }}</p>
+        <p v-if="emptyDetailHint" class="proc-detail__empty-hint">{{ emptyDetailHint }}</p>
       </div>
 
       <!-- Detail view -->
@@ -676,6 +721,7 @@ onMounted(fetchList)
 }
 .proc-detail__empty-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.4; }
 .proc-detail--empty p { font-size: 0.875rem; margin: 0; }
+.proc-detail__empty-hint { margin-top: 8px !important; max-width: 320px; line-height: 1.6; color: #64748b; }
 
 /* Detail view */
 .proc-detail { flex: 1; display: flex; flex-direction: column; padding: 16px; }

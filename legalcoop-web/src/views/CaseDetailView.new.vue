@@ -40,12 +40,14 @@ const railCollapsed = ref(false)
 const { lawyerOptions, lawyerOptionsLoading, lawyerOptionsError, fetchLawyerOptions } = useLawyerOptions()
 
 // ── Lifecycle ──
-const LIFECYCLE_STAGES = ['INTAKE_REVIEWING', 'PENDING_SIGN_OR_ACCEPT', 'PROCESSING', 'CLOSURE_PENDING_ARCHIVE', 'ARCHIVED'] as const
+const LIFECYCLE_STAGES = ['STARTING', 'PROCESSING', 'PAUSED', 'HANDLING_TERMINATED', 'COMPLETED', 'ARCHIVED'] as const
 const LIFECYCLE_LABELS: Record<string, string> = {
-  INTAKE_REVIEWING: '收案研判中',
-  PENDING_SIGN_OR_ACCEPT: '待确认接案',
+  STARTING: '启动中',
   PROCESSING: '办理中',
-  CLOSURE_PENDING_ARCHIVE: '办结待归档',
+  STALLED: '停滞中',
+  PAUSED: '暂停办理',
+  HANDLING_TERMINATED: '终止办理',
+  COMPLETED: '已办结',
   ARCHIVED: '已归档',
 }
 
@@ -269,7 +271,10 @@ const closeSaving = ref(false)
 const closeError = ref('')
 const isClosed = computed(() => {
   const ls = String(detail.value?.lifecycleStatus || '').toUpperCase()
-  return ls === 'ARCHIVED' || ls === 'CLOSURE_PENDING_ARCHIVE' || detail.value?.status === 'CLOSED'
+  const handling = String(detail.value?.handlingStatus || '').toUpperCase()
+  return ['ARCHIVED', 'COMPLETED', 'HANDLING_TERMINATED'].includes(ls)
+    || ['ARCHIVED', 'COMPLETED', 'HANDLING_TERMINATED'].includes(handling)
+    || detail.value?.status === 'CLOSED'
 })
 
 function openCloseModal() {
@@ -729,10 +734,12 @@ onMounted(() => { syncTabFromQuery(); fetchDetail(); fetchTransitionHistory(); v
   line-height: 1.6;
   white-space: nowrap;
 }
-.cd-badge--INTAKE_REVIEWING { background: rgba(10, 102, 255, 0.08); color: #0a66ff; }
-.cd-badge--PENDING_SIGN_OR_ACCEPT { background: rgba(109, 40, 217, 0.08); color: #6d28d9; }
+.cd-badge--STARTING { background: rgba(10, 102, 255, 0.08); color: #0a66ff; }
 .cd-badge--PROCESSING { background: rgba(10, 102, 255, 0.12); color: #0a66ff; }
-.cd-badge--CLOSURE_PENDING_ARCHIVE { background: rgba(197, 29, 19, 0.08); color: #c51d13; }
+.cd-badge--STALLED { background: rgba(245, 158, 11, 0.10); color: #b45309; }
+.cd-badge--PAUSED { background: rgba(79, 99, 130, 0.08); color: #4f6382; }
+.cd-badge--HANDLING_TERMINATED { background: rgba(197, 29, 19, 0.08); color: #c51d13; }
+.cd-badge--COMPLETED { background: rgba(34, 197, 94, 0.08); color: #15803d; }
 .cd-badge--ARCHIVED { background: rgba(79, 99, 130, 0.08); color: #4f6382; }
 .cd-badge--closed { background: rgba(52, 199, 89, 0.1); color: #22863a; }
 .cd-badge--risk-HIGH { background: rgba(197, 29, 19, 0.1); color: #c51d13; }

@@ -1,0 +1,214 @@
+{
+  "generatedAt": "2026-05-22T22:44:37.293Z",
+  "baseUrl": "https://test.legalcoop.cn",
+  "authUser": "zhangchunxi.test",
+  "desktopResults": [
+    {
+      "key": "execution",
+      "caseId": "CASE-XFEQ8RV9",
+      "titleHint": "执行",
+      "desktopScreenshot": "execution-desktop.png",
+      "metrics": {
+        "title": "LC LIST FIXTURE 首执多承办",
+        "headingOrder": [
+          "案件详情",
+          "LC LIST FIXTURE 首执多承办",
+          "程序演进",
+          "ℹ一、案件基础信息",
+          "👥二、当事人与关联主体信息"
+        ],
+        "headHeight": 301,
+        "hasLightHeader": true,
+        "headerBadgeTexts": [
+          "当前阶段 执行",
+          "当前状态 已进入执行程序",
+          "风险 中"
+        ],
+        "quickActionTexts": [
+          "程序分支",
+          "财产线索",
+          "标的与回款"
+        ],
+        "hasProgramBranch": true,
+        "hasProgramProgress": false,
+        "hasBaseInfo": true,
+        "hasNonlitWorkspace": false,
+        "hasTerminatedWorkspace": false,
+        "hasWorkbenchToolbar": false,
+        "hasWorkbenchDashboard": false,
+        "hasObjectObject": false,
+        "topButtonsText": [
+          "程序分支",
+          "财产线索",
+          "标的与回款"
+        ]
+      },
+      "clicks": [
+        {
+          "label": "程序分支",
+          "url": "https://test.legalcoop.cn/app/cases/CASE-XFEQ8RV9/detail?tab=proceedings",
+          "ok": true
+        },
+        {
+          "label": "财产线索",
+          "url": "https://test.legalcoop.cn/app/cases/CASE-XFEQ8RV9/detail?tab=property",
+          "ok": true
+        },
+        {
+          "label": "标的与回款",
+          "url": "https://test.legalcoop.cn/app/cases/CASE-XFEQ8RV9/detail?tab=funds&view=overview",
+          "ok": true
+        }
+      ],
+      "screenshotPath": "i:\\LegalCoop_v6\\temp\\test-case-detail-postdeploy\\execution-desktop.png",
+      "consoleEvents": [],
+      "pageErrors": [],
+      "badResponses": []
+    },
+    {
+      "key": "terminated",
+      "caseId": "CASE-L3NBE2V4",
+      "titleHint": "终本续管",
+      "desktopScreenshot": "terminated-desktop.png",
+      "metrics": {
+        "title": "LC LIST FIXTURE 终本续管",
+        "headingOrder": [
+          "案件详情",
+          "LC LIST FIXTURE 终本续管",
+          "程序演进",
+          "终本续管",
+          "ℹ一、案件基础信息"
+        ],
+        "headHeight": 301,
+        "hasLightHeader": true,
+        "headerBadgeTexts": [
+          "当前阶段 终本续管",
+          "当前状态 终本本次执行管理",
+          "风险 中"
+        ],
+        "quickActionTexts": [
+          "程序分支",
+          "财产线索",
+          "标的与回款"
+        ],
+        "hasProgramBranch": true,
+        "hasProgramProgress": true,
+        "hasBaseInfo": true,
+        "hasNonlitWorkspace": false,
+        "hasTerminatedWorkspace": true,
+        "hasWorkbenchToolbar": false,
+        "hasWorkbenchDashboard": false,
+        "hasObjectObject": false,
+        "topButtonsText": [
+          "程序分支",
+          "财产线索",
+          "标的与回款"
+        ]
+      },
+      "clicks": [
+        {
+          "label": "程序分支",
+          "url": "https://test.legalcoop.cn/app/cases/CASE-L3NBE2V4/detail?tab=proceedings",
+          "ok": true
+        }
+      ],
+      "screenshotPath": "i:\\LegalCoop_v6\\temp\\test-case-detail-postdeploy\\terminated-desktop.png",
+      "consoleEvents": [],
+      "pageErrors": [],
+      "badResponses": []
+    },
+    {
+      "key": "nonlit",
+      "caseId": "CASE-MX3ACG3S",
+      "titleHint": "非诉",
+      "desktopScreenshot": "nonlit-desktop.png",
+      "metrics": {
+        "title": "LC LIST FIXTURE 非执行排除",
+        "headingOrder": [
+          "案件详情",
+          "LC LIST FIXTURE 非执行排除",
+          "程序演进",
+          "非诉工作区"
+        ],
+        "headHeight": 301,
+        "hasLightHeader": true,
+        "headerBadgeTexts": [
+          "当前阶段 非诉",
+          "当前状态 非诉程序中",
+          "风险 中"
+        ],
+        "quickActionTexts": [
+          "程序分支",
+          "财产线索",
+          "标的与回款"
+        ],
+        "hasProgramBranch": true,
+        "hasProgramProgress": true,
+        "hasBaseInfo": false,
+        "hasNonlitWorkspace": true,
+        "hasTerminatedWorkspace": false,
+        "hasWorkbenchToolbar": false,
+        "hasWorkbenchDashboard": false,
+        "hasObjectObject": false,
+        "topButtonsText": [
+          "程序分支",
+          "财产线索",
+          "标的与回款"
+        ]
+      },
+      "clicks": [
+        {
+          "label": "程序分支",
+          "url": "https://test.legalcoop.cn/app/cases/CASE-MX3ACG3S/detail?tab=proceedings",
+          "ok": true
+        }
+      ],
+      "screenshotPath": "i:\\LegalCoop_v6\\temp\\test-case-detail-postdeploy\\nonlit-desktop.png",
+      "consoleEvents": [],
+      "pageErrors": [],
+      "badResponses": []
+    }
+  ],
+  "mobileExecution": {
+    "screenshotPath": "i:\\LegalCoop_v6\\temp\\test-case-detail-postdeploy\\execution-mobile.png",
+    "metrics": {
+      "innerWidth": 390,
+      "shellDirection": "column",
+      "headHeight": 807,
+      "factCards": [
+        {
+          "left": 153,
+          "top": 586,
+          "width": 172
+        },
+        {
+          "left": 153,
+          "top": 674,
+          "width": 172
+        },
+        {
+          "left": 153,
+          "top": 763,
+          "width": 172
+        },
+        {
+          "left": 153,
+          "top": 941,
+          "width": 172
+        }
+      ],
+      "uniqueCardLefts": [
+        153
+      ],
+      "quickActionTexts": [
+        "程序分支",
+        "财产线索",
+        "标的与回款"
+      ],
+      "hasBaseInfo": true
+    },
+    "consoleEvents": [],
+    "pageErrors": [],
+    "badResponses": []
+  }
+}

@@ -41,6 +41,14 @@ const DEV_PREVIEW_TENANT = {
 }
 
 const API_PROXY_TARGET = (process.env.API_PROXY_TARGET || process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:3000').trim()
+const API_PROXY_TARGET_HOST = (() => {
+  try {
+    return new URL(API_PROXY_TARGET).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+})()
+const SHOULD_BYPASS_LOCAL_API_MIDDLEWARE = !!API_PROXY_TARGET_HOST && !['127.0.0.1', 'localhost'].includes(API_PROXY_TARGET_HOST)
 
 const DEV_PREVIEW_CASE = {
   id: 'CASE-DEMO-001',
@@ -741,6 +749,79 @@ async function handleListUsers(tid: string, res: ServerResponse) {
   } catch (err: any) { handleApiError(res, err) }
   finally { client.release() }
 }
+async function withPlatformBypass<T>(client: any, callback: () => Promise<T>): Promise<T> {
+  const { rows } = await client.query("SELECT current_setting('app.platform_bypass', true) AS value")
+  const previousValue = String(rows?.[0]?.value || '')
+  await client.query("SELECT set_config('app.platform_bypass', 'true', false)")
+  try {
+    return await callback()
+  } finally {
+    if (previousValue) {
+      await client.query("SELECT set_config('app.platform_bypass', $1, false)", [previousValue]).catch(() => {})
+    } else {
+      await client.query('RESET app.platform_bypass').catch(() => {})
+    }
+  }
+}
+async function queryTenantCaseSnapshotForPlatform(client: any, tenantId: string): Promise<{ casesCount: number; recentCaseCount: number }> {
+  const { rows } = await client.query("SELECT current_setting('app.current_tenant', true) AS value")
+  const previousTenant = String(rows?.[0]?.value || '')
+  await client.query("SELECT set_config('app.current_tenant', $1, false)", [tenantId])
+  try {
+    const [casesR, recentCasesR] = await Promise.all([
+      client.query('SELECT COUNT(*)::int AS c FROM tenant_app.cases WHERE tenant_id=$1', [tenantId]),
+      client.query("SELECT COUNT(*)::int AS c FROM tenant_app.cases WHERE tenant_id=$1 AND created_at > NOW() - INTERVAL '30 days'", [tenantId]),
+    ])
+    return {
+      casesCount: Number(casesR.rows?.[0]?.c || 0),
+      recentCaseCount: Number(recentCasesR.rows?.[0]?.c || 0),
+    }
+  } finally {
+    if (previousTenant) {
+      await client.query("SELECT set_config('app.current_tenant', $1, false)", [previousTenant]).catch(() => {})
+    } else {
+      await client.query('RESET app.current_tenant').catch(() => {})
+    }
+  }
+}
+async function loadWorkflowTemplateMap(client: any, tenantId: string, templateIds: Array<string | null | undefined>): Promise<Map<string, any>> {
+  const normalizedIds = [...new Set(templateIds.map((value) => String(value || '').trim()).filter(Boolean))]
+  if (!normalizedIds.length) {
+    return new Map<string, any>()
+  }
+  const templateMap = new Map<string, any>()
+  const tenantRows = await queryOptionalRows(
+    client,
+    `SELECT id, template_name, procedure_type
+       FROM tenant_app.workflow_templates
+      WHERE tenant_id = $1 AND id = ANY($2::text[])`,
+    [tenantId, normalizedIds],
+  )
+  for (const row of tenantRows) {
+    templateMap.set(String((row as any).id), row)
+  }
+  const platformIds = normalizedIds.filter((id) => !templateMap.has(id))
+  if (!platformIds.length) {
+    return templateMap
+  }
+  try {
+    const platformRows = await withPlatformBypass(client, async () => {
+      const { rows } = await client.query(
+        `SELECT id, template_name, procedure_type
+           FROM platform_app.workflow_templates
+          WHERE id = ANY($1::text[])`,
+        [platformIds],
+      )
+      return rows || []
+    })
+    for (const row of platformRows) {
+      templateMap.set(String((row as any).id), row)
+    }
+  } catch (err: any) {
+    if (!isSchemaMissingError(err)) throw err
+  }
+  return templateMap
+}
 
 async function handlePlatformTenantList(url: string, res: ServerResponse) {
   const params = new URLSearchParams(url.split('?')[1] || '')
@@ -773,20 +854,22 @@ async function handlePlatformTenantList(url: string, res: ServerResponse) {
 
     const dataQ =
       `SELECT t.id AS tenant_id, t.slug, COALESCE(tt.tenant_name, t.name) AS tenant_name, ` +
-      `t.status, t.created_at, COALESCE(c.cases_count, 0) AS cases_count ` +
+      `t.status, t.created_at ` +
       `FROM platform_app.tenants t ` +
       `LEFT JOIN tenant_app.tenants tt ON tt.tenant_id = t.id ` +
-      `LEFT JOIN (SELECT tenant_id, COUNT(*) AS cases_count FROM tenant_app.cases GROUP BY tenant_id) c ON c.tenant_id = t.id ` +
       `${whereSql} ORDER BY t.created_at DESC LIMIT 500`
     const r = await client.query(dataQ, vals)
 
-    const items = r.rows.map((row: any) => ({
-      tenantId: row.tenant_id,
-      slug: row.slug,
-      tenantName: row.tenant_name,
-      status: row.status,
-      casesCount: Number(row.cases_count || 0),
-      createdAt: row.created_at?.toISOString ? row.created_at.toISOString() : String(row.created_at || ''),
+    const items = await Promise.all(r.rows.map(async (row: any) => {
+      const snapshot = await queryTenantCaseSnapshotForPlatform(client, String(row.tenant_id || ''))
+      return {
+        tenantId: row.tenant_id,
+        slug: row.slug,
+        tenantName: row.tenant_name,
+        status: row.status,
+        casesCount: snapshot.casesCount,
+        createdAt: row.created_at?.toISOString ? row.created_at.toISOString() : String(row.created_at || ''),
+      }
     }))
     json(res, 200, { code: 'OK', data: { items, total } })
   } catch (err: any) {
@@ -809,8 +892,8 @@ async function handlePlatformTenantDetail(tenantId: string, res: ServerResponse)
        WHERE t.id = $1`, [tenantId])
     if (!tRows.length) return json(res, 404, { code: 'NOT_FOUND', message: '租户不存在' })
     const t = tRows[0]
-    const [casesR, cluesR, evsR, docsR] = await Promise.all([
-      client.query('SELECT COUNT(*) as c FROM tenant_app.cases WHERE tenant_id=$1', [tenantId]),
+    const caseSnapshot = await queryTenantCaseSnapshotForPlatform(client, tenantId)
+    const [cluesR, evsR, docsR] = await Promise.all([
       client.query('SELECT COUNT(*) as c FROM tenant_app.asset_clues WHERE tenant_id=$1', [tenantId]),
       client.query('SELECT COUNT(*) as c FROM tenant_app.evidences WHERE tenant_id=$1', [tenantId]),
       client.query('SELECT COUNT(*) as c FROM tenant_app.documents WHERE tenant_id=$1', [tenantId]),
@@ -820,7 +903,7 @@ async function handlePlatformTenantDetail(tenantId: string, res: ServerResponse)
       status: t.status, createdAt: t.created_at?.toISOString(), updatedAt: t.updated_at?.toISOString(),
       contactName: t.contact_name, contactPhone: t.contact_phone, contactEmail: t.contact_email,
       planCode: t.plan_code, seatsLimit: t.seats_limit, storageQuotaMb: t.storage_quota_mb, caseQuota: t.case_quota,
-      casesCount: parseInt(casesR.rows[0].c), cluesCount: parseInt(cluesR.rows[0].c),
+      casesCount: caseSnapshot.casesCount, cluesCount: parseInt(cluesR.rows[0].c),
       evidencesCount: parseInt(evsR.rows[0].c), documentsCount: parseInt(docsR.rows[0].c)
     }})
   } catch (err: any) {
@@ -1368,8 +1451,8 @@ async function handlePlatformTenantUsageSummary(tenantId: string, res: ServerRes
     await client.query("SET LOCAL app.platform_bypass = 'true'")
     const { rows: tenantRows } = await client.query('SELECT 1 FROM tenant_app.tenants WHERE tenant_id=$1 LIMIT 1', [tenantId])
     if (!tenantRows.length) return json(res, 404, { code: 'NOT_FOUND', message: '租户不存在' })
-    const [casesR, cluesR, evsR, docsR, usersR, tenantR] = await Promise.all([
-      client.query('SELECT COUNT(*) as c FROM tenant_app.cases WHERE tenant_id=$1', [tenantId]),
+    const caseSnapshot = await queryTenantCaseSnapshotForPlatform(client, tenantId)
+    const [cluesR, evsR, docsR, usersR, tenantR] = await Promise.all([
       client.query('SELECT COUNT(*) as c FROM tenant_app.asset_clues WHERE tenant_id=$1', [tenantId]),
       client.query('SELECT COUNT(*) as c FROM tenant_app.evidences WHERE tenant_id=$1', [tenantId]),
       client.query('SELECT COUNT(*) as c FROM tenant_app.documents WHERE tenant_id=$1', [tenantId]),
@@ -1380,7 +1463,7 @@ async function handlePlatformTenantUsageSummary(tenantId: string, res: ServerRes
     const { rows: actRows } = await client.query(
       'SELECT MAX(created_at) as last_at FROM tenant_app.audit_events WHERE tenant_id=$1', [tenantId])
     json(res, 200, { code: 'OK', data: {
-      casesCount: parseInt(casesR.rows[0].c), cluesCount: parseInt(cluesR.rows[0].c),
+      casesCount: caseSnapshot.casesCount, cluesCount: parseInt(cluesR.rows[0].c),
       evidencesCount: parseInt(evsR.rows[0].c), documentsCount: parseInt(docsR.rows[0].c),
       seatsUsed: parseInt(usersR.rows[0].c), seatsLimit: t.seats_limit || 5,
       storageUsedMb: 0, storageQuotaMb: t.storage_quota_mb || 1024,
@@ -1398,14 +1481,14 @@ async function handlePlatformTenantActivitySummary(tenantId: string, res: Server
     await client.query("SET LOCAL app.platform_bypass = 'true'")
     const { rows: tenantRows } = await client.query('SELECT 1 FROM tenant_app.tenants WHERE tenant_id=$1 LIMIT 1', [tenantId])
     if (!tenantRows.length) return json(res, 404, { code: 'NOT_FOUND', message: '租户不存在' })
-    const [recentCases, recentAudit, lastAct, highlights] = await Promise.all([
-      client.query("SELECT COUNT(*) as c FROM tenant_app.cases WHERE tenant_id=$1 AND created_at > NOW() - INTERVAL '30 days'", [tenantId]),
+    const caseSnapshot = await queryTenantCaseSnapshotForPlatform(client, tenantId)
+    const [recentAudit, lastAct, highlights] = await Promise.all([
       client.query("SELECT COUNT(*) as c FROM tenant_app.audit_events WHERE tenant_id=$1 AND created_at > NOW() - INTERVAL '7 days'", [tenantId]),
       client.query('SELECT MAX(created_at) as last_at FROM tenant_app.audit_events WHERE tenant_id=$1', [tenantId]),
       client.query('SELECT action_code, actor_user_id AS actor, target_type, target_id, created_at FROM tenant_app.audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 10', [tenantId]),
     ])
     json(res, 200, { code: 'OK', data: {
-      recentCaseCount: parseInt(recentCases.rows[0].c),
+      recentCaseCount: caseSnapshot.recentCaseCount,
       recentAuditCount: parseInt(recentAudit.rows[0].c),
       lastActivityAt: lastAct.rows[0]?.last_at?.toISOString() || null,
       highlights: highlights.rows.map((r: any) => ({
@@ -2576,19 +2659,19 @@ async function listWorkflowSummaryItems(client: any, caseId: string, tenantId: s
               p.id AS proceeding_id,
               p.title AS proceeding_title,
               p.proceeding_no,
+              wi.template_id,
               COALESCE(wi.progress, 0) AS progress,
               COALESCE(wi.status, 'NO_WORKFLOW') AS status,
-              COALESCE(wt.template_name, '未配置流程') AS template_name,
-              COALESCE(wt.procedure_type, p.procedure_category_l1, 'PROCEEDING') AS procedure_type
+              p.procedure_category_l1,
+              p.procedure_category_l2
          FROM tenant_app.proceedings p
          LEFT JOIN tenant_app.proceeding_workflow_instances wi
            ON wi.proceeding_id = p.id AND wi.tenant_id = $2
-         LEFT JOIN platform_app.workflow_templates wt
-           ON wt.id = wi.template_id
         WHERE p.case_id = $1 AND p.tenant_id = $2
         ORDER BY p.is_primary DESC, p.created_at`,
       [caseId, tenantId],
     )
+    const templateMap = await loadWorkflowTemplateMap(client, tenantId, rows.map((row: any) => row.template_id))
     return rows.map((row: any) => ({
       instanceId: row.instance_id,
       proceedingId: row.proceeding_id,
@@ -2596,8 +2679,8 @@ async function listWorkflowSummaryItems(client: any, caseId: string, tenantId: s
       proceedingNo: row.proceeding_no || null,
       progress: Number(row.progress || 0),
       status: row.status || 'NO_WORKFLOW',
-      templateName: row.template_name || '未配置流程',
-      procedureType: row.procedure_type || 'PROCEEDING',
+      templateName: templateMap.get(String(row.template_id || ''))?.template_name || '未配置流程',
+      procedureType: templateMap.get(String(row.template_id || ''))?.procedure_type || row.procedure_category_l2 || row.procedure_category_l1 || 'PROCEEDING',
       currentNodeName: null,
     }))
   } catch (err: any) {
@@ -3949,6 +4032,10 @@ function platformApiMiddleware(): Plugin {
   return {
     name: 'platform-api-middleware',
     configureServer(server: ViteDevServer) {
+      if (SHOULD_BYPASS_LOCAL_API_MIDDLEWARE) {
+        console.log(`[platform-api-mw] bypassed for remote target ${API_PROXY_TARGET}`)
+        return
+      }
       console.log('[platform-api-mw] ✅ Plugin loaded')
       server.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = req.url || '', m = req.method || ''
@@ -4359,12 +4446,12 @@ function platformApiMiddleware(): Plugin {
         // const DM_REGION = 'cn-hangzhou'
 
         async function sendEmailCode(toEmail: string, code: string): Promise<void> {
-          if (!DM_ACCESS_KEY_ID || !DM_ACCESS_KEY_SECRET) {
-            console.warn('[auth] DirectMail credentials are not configured; skip email code delivery')
-            return
-          }
           const crypto = await import('node:crypto')
           const https = await import('node:https')
+
+          if (!DM_ACCESS_KEY_ID || !DM_ACCESS_KEY_SECRET) {
+            throw new Error('DM email config missing: set DM_ACCESS_KEY_ID and DM_ACCESS_KEY_SECRET')
+          }
 
           // Alibaba Cloud requires RFC3986 encoding (different from standard encodeURIComponent)
           function percentEncode(str: string): string {

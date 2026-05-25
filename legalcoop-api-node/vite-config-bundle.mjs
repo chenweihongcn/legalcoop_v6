@@ -457,6 +457,9 @@ function resolveCaseExportMainStatusLabel(item) {
   if (!mainStatusCode) return "";
   return getMainStatusMetaDefaults(mainStatusCode, { name: mainStatusCode, description: "" }).displayLabel || humanizeCaseExportCode(mainStatusCode);
 }
+function resolveCaseExportHandlingStatusLabel(item) {
+  return pickFirstNonEmptyText(item?.handlingStatusLabel, getTeamHandlingStatusLabel(item?.handlingStatus || item?.lifecycleStatus));
+}
 function resolveCaseExportProcedureTypeLabel(item) {
   return pickFirstNonEmptyText(
     humanizeCaseExportCode(item?.procedureCategoryL2),
@@ -531,6 +534,7 @@ const CASE_EXPORT_BASE_COLUMNS = [
   { label: "案号", value: (item) => pickFirstNonEmptyText(item.caseNo) },
   { label: "案件名称", value: (item) => pickFirstNonEmptyText(item.caseName) },
   { label: "程序透镜", value: (item) => resolveCaseExportProcedureLabel(item) },
+  { label: "办理状态", value: (item) => resolveCaseExportHandlingStatusLabel(item) },
   { label: "当前程序", value: (item) => resolveCaseExportCurrentProcedure(item) },
   { label: "委托人/申请人", value: (item) => resolveCaseExportPrimaryPartyLabel(item) },
   { label: "相对方", value: (item) => resolveCaseExportOppositePartyLabel(item) },
@@ -656,16 +660,16 @@ async function buildLiangjianCaseExportWorkbook(client, req, url) {
       idx++;
     }
   }
+  const lastActivityExpr = await buildCaseLastActivityExpr(client, "c");
   if (statusFilter) {
     const normalizedStatusFilter = normalizeTeamLifecycleStatus(statusFilter);
-    if (TEAM_LIFECYCLE_STATES.includes(normalizedStatusFilter)) {
-      where += ` AND c.lifecycle_status = $${idx}`;
-      vals.push(normalizedStatusFilter);
+    if (TEAM_HANDLING_DISPLAY_STATES.includes(normalizedStatusFilter)) {
+      where += ` AND ${buildCaseHandlingStatusWhere(normalizedStatusFilter, "c", lastActivityExpr)}`;
     } else {
       where += ` AND c.status = $${idx}`;
       vals.push(statusFilter);
+      idx++;
     }
-    idx++;
   }
   if (riskLevel) {
     where += ` AND c.risk_level = $${idx}`;
@@ -723,6 +727,7 @@ async function buildLiangjianCaseExportWorkbook(client, req, url) {
         `SELECT c.id, c.case_no, c.case_title, c.client_name, c.principal_amount,
           c.stage_code, c.status, c.risk_level,
             c.filing_court, c.owner_user_id, c.created_at, c.updated_at,
+            ${lastActivityExpr} AS last_activity_at,
             c.case_type, c.process_stage, c.close_type, c.lifecycle_status,
             ${caseCategoryExpr},
             ${caseStageDataExpr},
@@ -858,7 +863,11 @@ async function buildLiangjianCaseExportWorkbook(client, req, url) {
       stageData: row.stage_data,
       processStage: row.process_stage || "",
       closeType: row.close_type || "",
-      lifecycleStatus: row.lifecycle_status || "",
+      lifecycleStatus: normalizeTeamLifecycleStatus(row.lifecycle_status || "PROCESSING"),
+      handlingStatus: deriveTeamHandlingStatus(row.lifecycle_status, row.last_activity_at),
+      handlingStatusLabel: getTeamHandlingStatusLabel(deriveTeamHandlingStatus(row.lifecycle_status, row.last_activity_at)),
+      lastActivityAt: toIsoDateTimeOrNull(row.last_activity_at),
+      stalledSince: deriveTeamHandlingStatus(row.lifecycle_status, row.last_activity_at) === "STALLED" ? toIsoDateTimeOrNull(row.last_activity_at) : null,
       relatedCaseNo: pickLiangjianExportText(row.related_case_no),
       executionBasisNo: pickLiangjianExportText(row.execution_basis_no, legalBasis?.doc_no, importData?.executionBasisNo, row.trigger_doc_no),
       creditorDocType: pickLiangjianExportText(importData?.executionBasisTypeLabel || row.creditor_doc_type),
@@ -1893,29 +1902,61 @@ function toLegacyProcessStage(mainStatusCode) {
 }
 
 const TEAM_LIFECYCLE_STATES = [
-  "INTAKE_REVIEWING",
-  "PENDING_SIGN_OR_ACCEPT",
+  "STARTING",
   "PROCESSING",
-  "CLOSURE_PENDING_ARCHIVE",
+  "PAUSED",
+  "HANDLING_TERMINATED",
+  "COMPLETED",
   "ARCHIVED"
 ];
 
+const TEAM_HANDLING_DISPLAY_STATES = [
+  "STARTING",
+  "PROCESSING",
+  "STALLED",
+  "PAUSED",
+  "HANDLING_TERMINATED",
+  "COMPLETED",
+  "ARCHIVED"
+];
+
+const TEAM_HANDLING_STATUS_LABELS = {
+  STARTING: "启动中",
+  PROCESSING: "办理中",
+  STALLED: "停滞中",
+  PAUSED: "暂停办理",
+  HANDLING_TERMINATED: "终止办理",
+  COMPLETED: "已办结",
+  ARCHIVED: "已归档"
+};
+
+const TEAM_STALLED_AFTER_DAYS = 14;
+const TEAM_STALLED_AFTER_MS = TEAM_STALLED_AFTER_DAYS * 24 * 60 * 60 * 1000;
+
 const TEAM_LIFECYCLE_SORT = {
-  INTAKE_REVIEWING: 10,
-  PENDING_SIGN_OR_ACCEPT: 20,
-  PROCESSING: 30,
-  CLOSURE_PENDING_ARCHIVE: 40,
-  ARCHIVED: 50
+  STARTING: 10,
+  PROCESSING: 20,
+  STALLED: 30,
+  PAUSED: 40,
+  HANDLING_TERMINATED: 50,
+  COMPLETED: 60,
+  ARCHIVED: 70
 };
 
 function normalizeTeamLifecycleStatus(rawStatus) {
   const s = String(rawStatus || "").trim().toUpperCase();
   const alias = {
-    INTAKE_REVIEW: "INTAKE_REVIEWING",
+    INTAKE_REVIEWING: "STARTING",
+    INTAKE_REVIEW: "STARTING",
+    PENDING_SIGN_OR_ACCEPT: "STARTING",
     IN_PROGRESS: "PROCESSING",
-    PAUSED: "PROCESSING",
-    MANDATE_TERMINATED: "CLOSURE_PENDING_ARCHIVE",
-    CLOSED: "CLOSURE_PENDING_ARCHIVE",
+    SUSPENDED: "PAUSED",
+    HOLD: "PAUSED",
+    MANDATE_TERMINATED: "HANDLING_TERMINATED",
+    TERMINATED_MANDATE: "HANDLING_TERMINATED",
+    CANCELLED_MANDATE: "HANDLING_TERMINATED",
+    CLOSURE_PENDING_ARCHIVE: "COMPLETED",
+    CLOSED: "COMPLETED",
     // 执行阶段子状态均归属顶层 PROCESSING
     FIRST_EXEC: "PROCESSING",
     TERMINAL_MGMT: "PROCESSING",
@@ -1939,9 +1980,123 @@ function isTeamLifecycleRollback(fromStatus, toStatus) {
 
 function mapLifecycleToCaseStatus(rawStatus) {
   const s = normalizeTeamLifecycleStatus(rawStatus);
-  if (s === "INTAKE_REVIEWING" || s === "PENDING_SIGN_OR_ACCEPT") return "PENDING_REVIEW";
-  if (s === "ARCHIVED" || s === "CLOSURE_PENDING_ARCHIVE") return "CLOSED";
+  if (s === "STARTING") return "PENDING_REVIEW";
+  if (["ARCHIVED", "COMPLETED", "HANDLING_TERMINATED"].includes(s)) return "CLOSED";
   return "ACTIVE";
+}
+
+function getTeamHandlingStatusLabel(rawStatus) {
+  const normalized = normalizeTeamLifecycleStatus(rawStatus);
+  return TEAM_HANDLING_STATUS_LABELS[normalized] || TEAM_HANDLING_STATUS_LABELS.PROCESSING;
+}
+
+function isCaseActivityStalled(lastActivityAt) {
+  if (!lastActivityAt) return false;
+  const time = lastActivityAt instanceof Date ? lastActivityAt.getTime() : new Date(lastActivityAt).getTime();
+  return Number.isFinite(time) && Date.now() - time >= TEAM_STALLED_AFTER_MS;
+}
+
+function deriveTeamHandlingStatus(rawStatus, lastActivityAt) {
+  const lifecycleStatus = normalizeTeamLifecycleStatus(rawStatus || "PROCESSING");
+  if (["STARTING", "PROCESSING"].includes(lifecycleStatus) && isCaseActivityStalled(lastActivityAt)) return "STALLED";
+  return lifecycleStatus;
+}
+
+function toIsoDateTimeOrNull(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+
+function buildNormalizedLifecycleSql(rawExpr) {
+  return `(CASE UPPER(COALESCE(${rawExpr}, ''))
+    WHEN 'STARTING' THEN 'STARTING'
+    WHEN 'INTAKE_REVIEWING' THEN 'STARTING'
+    WHEN 'INTAKE_REVIEW' THEN 'STARTING'
+    WHEN 'PENDING_SIGN_OR_ACCEPT' THEN 'STARTING'
+    WHEN 'PROCESSING' THEN 'PROCESSING'
+    WHEN 'IN_PROGRESS' THEN 'PROCESSING'
+    WHEN 'PAUSED' THEN 'PAUSED'
+    WHEN 'SUSPENDED' THEN 'PAUSED'
+    WHEN 'HOLD' THEN 'PAUSED'
+    WHEN 'HANDLING_TERMINATED' THEN 'HANDLING_TERMINATED'
+    WHEN 'MANDATE_TERMINATED' THEN 'HANDLING_TERMINATED'
+    WHEN 'TERMINATED_MANDATE' THEN 'HANDLING_TERMINATED'
+    WHEN 'CANCELLED_MANDATE' THEN 'HANDLING_TERMINATED'
+    WHEN 'COMPLETED' THEN 'COMPLETED'
+    WHEN 'CLOSURE_PENDING_ARCHIVE' THEN 'COMPLETED'
+    WHEN 'CLOSED' THEN 'COMPLETED'
+    WHEN 'ARCHIVED' THEN 'ARCHIVED'
+    ELSE 'PROCESSING'
+  END)`;
+}
+
+async function buildCaseLastActivityExpr(client, caseAlias = "c") {
+  const parts = [`${caseAlias}.updated_at`, `${caseAlias}.created_at`];
+
+  const hasTimelineTable = !!(await client.query(`SELECT to_regclass('tenant_app.case_timeline') AS t`)).rows[0]?.t;
+  if (hasTimelineTable) {
+    const hasOccurredAt = await hasTableColumn(client, "tenant_app", "case_timeline", "occurred_at");
+    const hasCreatedAt = await hasTableColumn(client, "tenant_app", "case_timeline", "created_at");
+    const hasTenantId = await hasTableColumn(client, "tenant_app", "case_timeline", "tenant_id");
+    const timelineDateParts = [];
+    if (hasOccurredAt) timelineDateParts.push("ct.occurred_at");
+    if (hasCreatedAt) timelineDateParts.push("ct.created_at");
+    if (timelineDateParts.length) {
+      const timelineDateExpr = timelineDateParts.length === 1
+        ? timelineDateParts[0]
+        : `GREATEST(${timelineDateParts.map((expr) => `COALESCE(${expr}, '-infinity'::timestamptz)`).join(", ")})`;
+      const timelineTenantWhere = hasTenantId ? ` AND ct.tenant_id = ${caseAlias}.tenant_id` : "";
+      parts.push(`(SELECT MAX(${timelineDateExpr}) FROM tenant_app.case_timeline ct WHERE ct.case_id = ${caseAlias}.id${timelineTenantWhere})`);
+    }
+  }
+
+  const hasTaskTable = !!(await client.query(`SELECT to_regclass('tenant_app.case_tasks') AS t`)).rows[0]?.t;
+  if (hasTaskTable) {
+    const hasTenantId = await hasTableColumn(client, "tenant_app", "case_tasks", "tenant_id");
+    const taskDateParts = [];
+    for (const columnName of ["updated_at", "created_at", "completed_at", "submitted_at", "started_at"]) {
+      if (await hasTableColumn(client, "tenant_app", "case_tasks", columnName)) taskDateParts.push(`t.${columnName}`);
+    }
+    if (taskDateParts.length) {
+      const taskDateExpr = taskDateParts.length === 1
+        ? taskDateParts[0]
+        : `GREATEST(${taskDateParts.map((expr) => `COALESCE(${expr}, '-infinity'::timestamptz)`).join(", ")})`;
+      const taskTenantWhere = hasTenantId ? ` AND t.tenant_id = ${caseAlias}.tenant_id` : "";
+      parts.push(`(SELECT MAX(${taskDateExpr}) FROM tenant_app.case_tasks t WHERE t.case_id = ${caseAlias}.id${taskTenantWhere})`);
+    }
+  }
+
+  const hasLifecycleTransitions = !!(await client.query(`SELECT to_regclass('tenant_app.case_lifecycle_transitions') AS t`)).rows[0]?.t;
+  if (hasLifecycleTransitions && await hasTableColumn(client, "tenant_app", "case_lifecycle_transitions", "created_at")) {
+    const hasTenantId = await hasTableColumn(client, "tenant_app", "case_lifecycle_transitions", "tenant_id");
+    const transitionTenantWhere = hasTenantId ? ` AND clt.tenant_id = ${caseAlias}.tenant_id` : "";
+    parts.push(`(SELECT MAX(clt.created_at) FROM tenant_app.case_lifecycle_transitions clt WHERE clt.case_id = ${caseAlias}.id${transitionTenantWhere})`);
+  }
+
+  return `GREATEST(${parts.map((part) => `COALESCE(${part}, '-infinity'::timestamptz)`).join(", ")})`;
+}
+
+function buildCaseHandlingStatusSql(caseAlias, lastActivityExpr) {
+  const lifecycleSql = buildNormalizedLifecycleSql(`${caseAlias}.lifecycle_status`);
+  return `(CASE
+    WHEN ${lifecycleSql} IN ('STARTING', 'PROCESSING')
+     AND ${lastActivityExpr} < NOW() - INTERVAL '${TEAM_STALLED_AFTER_DAYS} days'
+      THEN 'STALLED'
+    ELSE ${lifecycleSql}
+  END)`;
+}
+
+function buildCaseHandlingStatusWhere(normalizedStatusFilter, caseAlias, lastActivityExpr) {
+  const lifecycleSql = buildNormalizedLifecycleSql(`${caseAlias}.lifecycle_status`);
+  if (normalizedStatusFilter === "STALLED") {
+    return `${lifecycleSql} IN ('STARTING', 'PROCESSING') AND ${lastActivityExpr} < NOW() - INTERVAL '${TEAM_STALLED_AFTER_DAYS} days'`;
+  }
+  if (["STARTING", "PROCESSING"].includes(normalizedStatusFilter)) {
+    return `${lifecycleSql} = '${normalizedStatusFilter}' AND NOT (${lifecycleSql} IN ('STARTING', 'PROCESSING') AND ${lastActivityExpr} < NOW() - INTERVAL '${TEAM_STALLED_AFTER_DAYS} days')`;
+  }
+  return `${lifecycleSql} = '${normalizedStatusFilter}'`;
 }
 
 function deriveMainStatusByLegacyFields({ processStage, closeType, lifecycleStatus }) {
@@ -1958,8 +2113,8 @@ function deriveMainStatusByLegacyFields({ processStage, closeType, lifecycleStat
   if (ps === "FIRST_EXEC") return "FIRST_ENFORCEMENT";
   if (ps === "RESUME_EXEC") return "RESTORED_ENFORCEMENT";
   if (ps === "CLOSED") return "POST_TERMINATED_EXECUTION";
-  if (ls === "INTAKE_REVIEWING" || ls === "PENDING_SIGN_OR_ACCEPT") return "PRE_PROCEDURE_NOT_STARTED";
-  if (ls === "CLOSURE_PENDING_ARCHIVE" || ls === "ARCHIVED") return "POST_TERMINATED_EXECUTION";
+  if (ls === "STARTING") return "PRE_PROCEDURE_NOT_STARTED";
+  if (["COMPLETED", "ARCHIVED", "HANDLING_TERMINATED"].includes(ls)) return "POST_TERMINATED_EXECUTION";
   return "FIRST_ENFORCEMENT";
 }
 
@@ -2302,10 +2457,7 @@ async function sendNotificationEmail(toEmail, subject, htmlBody) {
     const AK = process.env.DM_ACCESS_KEY_ID || '';
     const SK = process.env.DM_ACCESS_KEY_SECRET || '';
     const SENDER = 'noreply@legalcoop.cn';
-    if (!AK || !SK) {
-      console.warn('[mail] DirectMail credentials are not configured; skip notification email');
-      return;
-    }
+    if (!AK || !SK) throw new Error('DM email config missing: set DM_ACCESS_KEY_ID and DM_ACCESS_KEY_SECRET');
     function percentEncode(str) {
       return encodeURIComponent(str).replace(/\+/g, '%20').replace(/\*/g, '%2A').replace(/%7E/g, '~');
     }
@@ -8990,7 +9142,13 @@ function registerTabMocks(server) {
     }
 
     const platformPathOnly = String(url || "").split("?")[0] || "";
-    const isProtectedPlatformRoute = /^\/api\/platform\//.test(platformPathOnly) && !/^\/api\/platform\/auth\//.test(platformPathOnly);
+    const isPublicPlatformLprReadRoute = method === "GET" && (
+      platformPathOnly === "/api/platform/rates/lpr"
+      || platformPathOnly.startsWith("/api/platform/rates/lpr/")
+    );
+    const isProtectedPlatformRoute = /^\/api\/platform\//.test(platformPathOnly)
+      && !/^\/api\/platform\/auth\//.test(platformPathOnly)
+      && !isPublicPlatformLprReadRoute;
     if (isProtectedPlatformRoute) {
       const platformAuthCtx = requirePlatformRole(req, res);
       if (!platformAuthCtx) return;
@@ -10881,26 +11039,13 @@ function registerTabMocks(server) {
       if (!authCtx) return;
       try {
         const body = await readBody(req);
-        const token = (await getPlatformSystemConfigValue("TUSHARE_TOKEN")) || process.env.TUSHARE_TOKEN || "";
-        if (!token) {
-          return json(res, 400, { code: "CONFIG_ERROR", message: "TUSHARE_TOKEN 未配置" });
-        }
-        const changeSet = buildLprRateChangeSet(await fetchTushareLprRows(token, {
+        const result = await runLprSyncJob({
           startDate: body?.startDate,
-          endDate: body?.endDate
-        }));
-        const result = await upsertLprRateHistory(changeSet.changes);
-        return ok(res, {
-          rawCount: changeSet.rawCount,
-          changePoints: changeSet.changes.length,
-          changesByProduct: changeSet.changesByProduct,
-          skippedSameByProduct: changeSet.skippedSameByProduct,
-          inserted: result.inserted,
-          updated: result.updated,
-          startDate: body?.startDate || null,
-          endDate: body?.endDate || null,
-          latestEffectiveDates: changeSet.latestEffectiveDates
+          endDate: body?.endDate,
+          trigger: "MANUAL_SYNC",
+          mode: "SYNC"
         });
+        return ok(res, result);
       } catch (e) {
         return json(res, 500, { code: "ERROR", message: e?.message || String(e) });
       }
@@ -10908,41 +11053,16 @@ function registerTabMocks(server) {
     if (url.match(/^\/api\/platform\/rates\/lpr\/rebuild(?:\?.*)?$/) && method === "POST") {
       const authCtx = requirePlatformRole(req, res, ["platform_admin", "platform_config_editor", "platform_config_approver"]);
       if (!authCtx) return;
-      const client = await pool.connect();
       try {
         const body = await readBody(req);
-        const token = (await getPlatformSystemConfigValue("TUSHARE_TOKEN")) || process.env.TUSHARE_TOKEN || "";
-        if (!token) {
-          client.release();
-          return json(res, 400, { code: "CONFIG_ERROR", message: "TUSHARE_TOKEN 未配置" });
-        }
-        const changeSet = buildLprRateChangeSet(await fetchTushareLprRows(token, {
+        const result = await runLprSyncJob({
           startDate: body?.startDate,
-          endDate: body?.endDate
-        }));
-        await client.query("BEGIN");
-        const cleared = await clearLprRateHistory(client);
-        const result = await upsertLprRateHistory(changeSet.changes, client);
-        await client.query("COMMIT");
-        client.release();
-        return ok(res, {
-          rawCount: changeSet.rawCount,
-          changePoints: changeSet.changes.length,
-          changesByProduct: changeSet.changesByProduct,
-          skippedSameByProduct: changeSet.skippedSameByProduct,
-          inserted: result.inserted,
-          updated: result.updated,
-          startDate: body?.startDate || null,
-          endDate: body?.endDate || null,
-          latestEffectiveDates: changeSet.latestEffectiveDates,
-          cleared
+          endDate: body?.endDate,
+          trigger: "MANUAL_REBUILD",
+          mode: "REBUILD"
         });
+        return ok(res, result);
       } catch (e) {
-        try {
-          await client.query("ROLLBACK");
-        } catch {
-        }
-        client.release();
         return json(res, 500, { code: "ERROR", message: e?.message || String(e) });
       }
     }
@@ -10951,6 +11071,15 @@ function registerTabMocks(server) {
       if (!authCtx) return;
       try {
         const cleared = await clearLprRateHistory();
+        try {
+          await recordLprSyncStatus({
+            status: "CLEARED",
+            trigger: "MANUAL_CLEAR",
+            result: cleared
+          });
+        } catch (metaError) {
+          console.warn("[lpr-sync] persist clear meta failed:", metaError?.message || metaError);
+        }
         return ok(res, cleared);
       } catch (e) {
         return json(res, 500, { code: "ERROR", message: e?.message || String(e) });
@@ -11886,6 +12015,186 @@ async function getPlatformSystemConfigValue(configKey) {
   }
 }
 
+const LPR_SYNC_META_KEYS = {
+  status: "LPR_LAST_SYNC_STATUS",
+  trigger: "LPR_LAST_SYNC_TRIGGER",
+  at: "LPR_LAST_SYNC_AT",
+  summary: "LPR_LAST_SYNC_SUMMARY",
+  error: "LPR_LAST_SYNC_ERROR",
+  period: "LPR_LAST_AUTO_SYNC_PERIOD",
+  schedule: "LPR_AUTO_SYNC_SCHEDULE"
+};
+
+const LPR_SYNC_TRIGGER_LABELS = {
+  MANUAL_SYNC: "管理员手动同步",
+  MANUAL_REBUILD: "管理员手动重建",
+  MANUAL_CLEAR: "管理员手动清空",
+  AUTO_SCHEDULE: "每月自动同步"
+};
+
+const LPR_SYNC_STATUS_LABELS = {
+  SUCCESS: "同步成功",
+  FAILED: "同步失败",
+  CLEARED: "已清空"
+};
+
+const LPR_AUTO_SYNC_LOCK_KEY = 90515015;
+let lprAutoSyncSchedulerStarted = false;
+let lprAutoSyncIntervalHandle = null;
+let lprAutoSyncTickInFlight = false;
+
+function clampInteger(value, fallback, min, max) {
+  const parsed = Number.parseInt(String(value ?? ""), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(parsed, min), max);
+}
+
+function isTruthyEnv(value, fallback = true) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (!normalized) return fallback;
+  if (["1", "true", "yes", "y", "on"].includes(normalized)) return true;
+  if (["0", "false", "no", "n", "off"].includes(normalized)) return false;
+  return fallback;
+}
+
+function getLprAutoSyncScheduleConfig() {
+  return {
+    enabled: isTruthyEnv(process.env.LPR_AUTO_SYNC_ENABLED, true),
+    timezone: "Asia/Shanghai",
+    dayOfMonth: 15,
+    hour: clampInteger(process.env.LPR_AUTO_SYNC_HOUR, 8, 0, 23),
+    minute: clampInteger(process.env.LPR_AUTO_SYNC_MINUTE, 5, 0, 59),
+    tickMs: clampInteger(process.env.LPR_AUTO_SYNC_TICK_MS, 5 * 60 * 1e3, 60 * 1e3, 24 * 60 * 60 * 1e3)
+  };
+}
+
+function buildLprAutoSyncScheduleLabel() {
+  const schedule = getLprAutoSyncScheduleConfig();
+  const hour = String(schedule.hour).padStart(2, "0");
+  const minute = String(schedule.minute).padStart(2, "0");
+  return `${schedule.timezone} 每月 ${schedule.dayOfMonth} 日 ${hour}:${minute} 执行一次`;
+}
+
+function getShanghaiDateParts(now = new Date()) {
+  const parts = {};
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  });
+  for (const part of formatter.formatToParts(now)) {
+    if (part.type !== "literal") {
+      parts[part.type] = part.value;
+    }
+  }
+  return {
+    year: parts.year || "0000",
+    month: parts.month || "01",
+    day: Number(parts.day || "1"),
+    hour: Number(parts.hour || "0"),
+    minute: Number(parts.minute || "0")
+  };
+}
+
+function getLprAutoSyncPeriod(now = new Date()) {
+  const parts = getShanghaiDateParts(now);
+  return `${parts.year}-${parts.month}`;
+}
+
+async function setPlatformSystemConfigValues(items, clientOverride = null) {
+  const client = clientOverride || await pool.connect();
+  const ownClient = !clientOverride;
+  try {
+    await ensurePlatformSystemConfigTable(client);
+    for (const item of items) {
+      await client.query(
+        `INSERT INTO platform_app.system_config (config_key, config_value, description, updated_by, updated_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         ON CONFLICT (config_key)
+         DO UPDATE SET config_value = EXCLUDED.config_value,
+                       description = COALESCE(EXCLUDED.description, platform_app.system_config.description),
+                       updated_by = EXCLUDED.updated_by,
+                       updated_at = NOW()`,
+        [item.configKey, item.configValue, item.description || null, item.updatedBy || "lpr_sync_scheduler"]
+      );
+    }
+  } finally {
+    if (ownClient) client.release();
+  }
+}
+
+function buildLprSyncSummary(result, trigger, status) {
+  const triggerLabel = LPR_SYNC_TRIGGER_LABELS[trigger] || trigger;
+  const statusLabel = LPR_SYNC_STATUS_LABELS[status] || status;
+  if (status === "FAILED") {
+    return `${statusLabel} · ${triggerLabel}：${result?.message || "请检查后端日志"}`;
+  }
+  if (status === "CLEARED") {
+    return `${statusLabel} · ${triggerLabel}：专表删除 ${Number(result?.deletedHistory || 0)} 条，旧通用 LPR 行删除 ${Number(result?.deletedLegacy || 0)} 条。`;
+  }
+  const change1Y = Number(result?.changesByProduct?.["1Y"] || 0);
+  const change5Y = Number(result?.changesByProduct?.["5Y"] || 0);
+  const base = `${statusLabel} · ${triggerLabel}：原始 ${Number(result?.rawCount || 0)} 行，变动点 ${Number(result?.changePoints || 0)} 条，1Y ${change1Y} 条，5Y ${change5Y} 条，新增 ${Number(result?.inserted || 0)} 条，更新 ${Number(result?.updated || 0)} 条。`;
+  if (result?.cleared) {
+    return `${base} 已清空专表 ${Number(result.cleared.deletedHistory || 0)} 条，旧通用 LPR 行 ${Number(result.cleared.deletedLegacy || 0)} 条。`;
+  }
+  return base;
+}
+
+async function recordLprSyncStatus({ status, trigger, result = null, message = "", period = "" }, clientOverride = null) {
+  const items = [
+    {
+      configKey: LPR_SYNC_META_KEYS.status,
+      configValue: status,
+      description: "LPR 最近一次同步状态",
+      updatedBy: trigger || "lpr_sync_scheduler"
+    },
+    {
+      configKey: LPR_SYNC_META_KEYS.trigger,
+      configValue: trigger,
+      description: "LPR 最近一次同步触发来源",
+      updatedBy: trigger || "lpr_sync_scheduler"
+    },
+    {
+      configKey: LPR_SYNC_META_KEYS.at,
+      configValue: new Date().toISOString(),
+      description: "LPR 最近一次同步完成时间",
+      updatedBy: trigger || "lpr_sync_scheduler"
+    },
+    {
+      configKey: LPR_SYNC_META_KEYS.summary,
+      configValue: message || buildLprSyncSummary(result, trigger, status),
+      description: "LPR 最近一次同步结果摘要",
+      updatedBy: trigger || "lpr_sync_scheduler"
+    },
+    {
+      configKey: LPR_SYNC_META_KEYS.error,
+      configValue: status === "FAILED" ? (message || result?.message || "") : "",
+      description: "LPR 最近一次同步失败信息",
+      updatedBy: trigger || "lpr_sync_scheduler"
+    },
+    {
+      configKey: LPR_SYNC_META_KEYS.schedule,
+      configValue: buildLprAutoSyncScheduleLabel(),
+      description: "LPR 自动同步计划",
+      updatedBy: "lpr_sync_scheduler"
+    }
+  ];
+  if (status === "SUCCESS" && trigger === "AUTO_SCHEDULE" && period) {
+    items.push({
+      configKey: LPR_SYNC_META_KEYS.period,
+      configValue: period,
+      description: "LPR 自动同步最近完成账期",
+      updatedBy: "lpr_sync_scheduler"
+    });
+  }
+  await setPlatformSystemConfigValues(items, clientOverride);
+}
+
 async function fetchTushareLprRows(token, { startDate, endDate } = {}) {
   const params = {};
   const normalizedStart = normalizeTushareDate(startDate);
@@ -12054,6 +12363,170 @@ async function clearLprRateHistory(clientOverride = null) {
     };
   } finally {
     if (ownClient) client.release();
+  }
+}
+
+async function runLprSyncJob({ startDate, endDate, trigger = "MANUAL_SYNC", mode = "SYNC" } = {}) {
+  const currentPeriod = trigger === "AUTO_SCHEDULE" ? getLprAutoSyncPeriod(new Date()) : "";
+  try {
+    const token = (await getPlatformSystemConfigValue("TUSHARE_TOKEN")) || process.env.TUSHARE_TOKEN || "";
+    if (!token) {
+      throw new Error("TUSHARE_TOKEN 未配置");
+    }
+
+    const changeSet = buildLprRateChangeSet(await fetchTushareLprRows(token, { startDate, endDate }));
+    let finalResult;
+
+    if (mode === "REBUILD") {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const cleared = await clearLprRateHistory(client);
+        const upserted = await upsertLprRateHistory(changeSet.changes, client);
+        await client.query("COMMIT");
+        finalResult = {
+          rawCount: changeSet.rawCount,
+          changePoints: changeSet.changes.length,
+          changesByProduct: changeSet.changesByProduct,
+          skippedSameByProduct: changeSet.skippedSameByProduct,
+          inserted: upserted.inserted,
+          updated: upserted.updated,
+          startDate: startDate || null,
+          endDate: endDate || null,
+          latestEffectiveDates: changeSet.latestEffectiveDates,
+          cleared
+        };
+      } catch (error) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+        }
+        throw error;
+      } finally {
+        client.release();
+      }
+    } else {
+      const upserted = await upsertLprRateHistory(changeSet.changes);
+      finalResult = {
+        rawCount: changeSet.rawCount,
+        changePoints: changeSet.changes.length,
+        changesByProduct: changeSet.changesByProduct,
+        skippedSameByProduct: changeSet.skippedSameByProduct,
+        inserted: upserted.inserted,
+        updated: upserted.updated,
+        startDate: startDate || null,
+        endDate: endDate || null,
+        latestEffectiveDates: changeSet.latestEffectiveDates
+      };
+    }
+
+    try {
+      await recordLprSyncStatus({
+        status: "SUCCESS",
+        trigger,
+        result: finalResult,
+        period: currentPeriod
+      });
+    } catch (metaError) {
+      console.warn("[lpr-sync] persist success meta failed:", metaError?.message || metaError);
+    }
+
+    return finalResult;
+  } catch (error) {
+    try {
+      await recordLprSyncStatus({
+        status: "FAILED",
+        trigger,
+        result: { message: error?.message || String(error) },
+        message: error?.message || String(error)
+      });
+    } catch (metaError) {
+      console.warn("[lpr-sync] persist failure meta failed:", metaError?.message || metaError);
+    }
+    throw error;
+  }
+}
+
+async function maybeRunScheduledLprAutoSync(now = new Date()) {
+  const schedule = getLprAutoSyncScheduleConfig();
+  if (!schedule.enabled) {
+    return { skipped: "disabled" };
+  }
+  if (lprAutoSyncTickInFlight) {
+    return { skipped: "busy" };
+  }
+
+  const parts = getShanghaiDateParts(now);
+  const dueToday = parts.day > schedule.dayOfMonth || (parts.day === schedule.dayOfMonth && (parts.hour > schedule.hour || (parts.hour === schedule.hour && parts.minute >= schedule.minute)));
+  if (!dueToday) {
+    return { skipped: "not_due" };
+  }
+
+  lprAutoSyncTickInFlight = true;
+  const client = await pool.connect();
+  try {
+    await ensurePlatformSystemConfigTable(client);
+    const { rows: lockRows } = await client.query(`SELECT pg_try_advisory_lock($1) AS locked`, [LPR_AUTO_SYNC_LOCK_KEY]);
+    if (!lockRows[0]?.locked) {
+      return { skipped: "locked" };
+    }
+
+    try {
+      const currentPeriod = getLprAutoSyncPeriod(now);
+      const { rows } = await client.query(
+        `SELECT config_value FROM platform_app.system_config WHERE config_key = $1 LIMIT 1`,
+        [LPR_SYNC_META_KEYS.period]
+      );
+      if (rows[0]?.config_value === currentPeriod) {
+        return { skipped: "already_ran", period: currentPeriod };
+      }
+      const result = await runLprSyncJob({ trigger: "AUTO_SCHEDULE", mode: "SYNC" });
+      return { executed: true, period: currentPeriod, result };
+    } finally {
+      try {
+        await client.query(`SELECT pg_advisory_unlock($1)`, [LPR_AUTO_SYNC_LOCK_KEY]);
+      } catch {
+      }
+    }
+  } finally {
+    client.release();
+    lprAutoSyncTickInFlight = false;
+  }
+}
+
+function startLprAutoSyncScheduler() {
+  if (lprAutoSyncSchedulerStarted) return;
+
+  const schedule = getLprAutoSyncScheduleConfig();
+  lprAutoSyncSchedulerStarted = true;
+
+  void setPlatformSystemConfigValues([
+    {
+      configKey: LPR_SYNC_META_KEYS.schedule,
+      configValue: schedule.enabled ? buildLprAutoSyncScheduleLabel() : "已禁用",
+      description: "LPR 自动同步计划",
+      updatedBy: "lpr_sync_scheduler"
+    }
+  ]).catch((error) => {
+    console.warn("[lpr-sync] persist schedule config failed:", error?.message || error);
+  });
+
+  if (!schedule.enabled) {
+    console.log("[lpr-sync] auto scheduler disabled by LPR_AUTO_SYNC_ENABLED");
+    return;
+  }
+
+  const tick = () => {
+    void maybeRunScheduledLprAutoSync().catch((error) => {
+      console.error("[lpr-sync] auto sync tick failed:", error?.message || error);
+    });
+  };
+
+  console.log(`[lpr-sync] auto scheduler started: ${buildLprAutoSyncScheduleLabel()}`);
+  tick();
+  lprAutoSyncIntervalHandle = setInterval(tick, schedule.tickMs);
+  if (typeof lprAutoSyncIntervalHandle?.unref === "function") {
+    lprAutoSyncIntervalHandle.unref();
   }
 }
 
@@ -12989,7 +13462,7 @@ async function writePlatformLoginLog(client, req, input) {
 const TENANT_BUILTIN_ROLE_DEFS_V104 = [
   {
     code: "TEAM_ADMIN",
-    name: "系统管理员",
+    name: "租户管理员",
     sortOrder: 5,
     description: "租户内最高业务与系统治理角色",
     perms: [
@@ -13692,12 +14165,32 @@ async function handleListUsers(tid, res) {
     client.release();
   }
 }
+async function queryTenantCaseSnapshotForPlatform(client, tenantId) {
+  await client.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS total_cases,
+            COUNT(*) FILTER (WHERE status NOT IN ('CLOSED','CANCELLED'))::int AS active_cases,
+            COUNT(*) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE))::int AS month_new_cases,
+            COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '30 days')::int AS recent_case_count
+       FROM tenant_app.cases
+      WHERE tenant_id = $1`,
+    [tenantId]
+  );
+  const row = rows[0] || {};
+  return {
+    totalCases: Number(row.total_cases || 0),
+    activeCases: Number(row.active_cases || 0),
+    monthNewCases: Number(row.month_new_cases || 0),
+    recentCaseCount: Number(row.recent_case_count || 0)
+  };
+}
 async function handlePlatformTenantList(url, res) {
   const params = new URLSearchParams(url.split("?")[1] || "");
   const keyword = (params.get("keyword") || "").trim();
   const status = (params.get("status") || "").trim();
   const client = await pool.connect();
   try {
+    await client.query("BEGIN");
     await client.query("SET LOCAL app.platform_bypass = 'true'");
     const where = ["1=1"];
     const vals = [];
@@ -13713,18 +14206,26 @@ async function handlePlatformTenantList(url, res) {
     const countQ = `SELECT COUNT(*) AS c FROM platform_app.tenants t LEFT JOIN tenant_app.tenants tt ON tt.tenant_id = t.id ${whereSql}`;
     const countR = await client.query(countQ, vals);
     const total = parseInt(countR.rows?.[0]?.c || "0");
-    const dataQ = `SELECT t.id AS tenant_id, t.slug, COALESCE(tt.tenant_name, t.name) AS tenant_name, t.status, t.created_at, COALESCE(c.cases_count, 0) AS cases_count FROM platform_app.tenants t LEFT JOIN tenant_app.tenants tt ON tt.tenant_id = t.id LEFT JOIN (SELECT tenant_id, COUNT(*) AS cases_count FROM tenant_app.cases GROUP BY tenant_id) c ON c.tenant_id = t.id ${whereSql} ORDER BY t.created_at DESC LIMIT 500`;
+    const dataQ = `SELECT t.id AS tenant_id, t.slug, COALESCE(tt.tenant_name, t.name) AS tenant_name, t.status, t.created_at FROM platform_app.tenants t LEFT JOIN tenant_app.tenants tt ON tt.tenant_id = t.id ${whereSql} ORDER BY t.created_at DESC LIMIT 500`;
     const r = await client.query(dataQ, vals);
+    const caseCountMap = new Map();
+    for (const row of r.rows) {
+      const snapshot = await queryTenantCaseSnapshotForPlatform(client, row.tenant_id);
+      caseCountMap.set(row.tenant_id, snapshot.totalCases);
+    }
+    await client.query("COMMIT");
     const items = r.rows.map((row) => ({
       tenantId: row.tenant_id,
       slug: row.slug,
       tenantName: row.tenant_name,
       status: row.status,
-      casesCount: Number(row.cases_count || 0),
+      casesCount: Number(caseCountMap.get(row.tenant_id) || 0),
       createdAt: row.created_at?.toISOString ? row.created_at.toISOString() : String(row.created_at || "")
     }));
     json(res, 200, { code: "OK", data: { items, total } });
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {
+    });
     handleApiError(res, err);
   } finally {
     client.release();
@@ -13733,6 +14234,7 @@ async function handlePlatformTenantList(url, res) {
 async function handlePlatformTenantDetail(tenantId, res) {
   const client = await pool.connect();
   try {
+    await client.query("BEGIN");
     await client.query("SET LOCAL app.platform_bypass = 'true'");
     async function safeTenantCount(tableName) {
       const ex = await client.query("SELECT to_regclass($1) AS t", [`tenant_app.${tableName}`]);
@@ -13751,12 +14253,13 @@ async function handlePlatformTenantDetail(tenantId, res) {
     );
     if (!tRows.length) return json(res, 404, { code: "NOT_FOUND", message: "\u79DF\u6237\u4E0D\u5B58\u5728" });
     const t = tRows[0];
-    const [casesCount, cluesCount, evidencesCount, documentsCount] = await Promise.all([
-      safeTenantCount("cases"),
+    const caseSnapshot = await queryTenantCaseSnapshotForPlatform(client, tenantId);
+    const [cluesCount, evidencesCount, documentsCount] = await Promise.all([
       safeTenantCount("case_clue"),
       safeTenantCount("evidences"),
       safeTenantCount("documents")
     ]);
+    await client.query("COMMIT");
     json(res, 200, { code: "OK", data: {
       tenantId: t.tenant_id,
       slug: t.slug,
@@ -13771,12 +14274,14 @@ async function handlePlatformTenantDetail(tenantId, res) {
       seatsLimit: t.seats_limit,
       storageQuotaMb: t.storage_quota_mb,
       caseQuota: t.case_quota,
-      casesCount,
+      casesCount: caseSnapshot.totalCases,
       cluesCount,
       evidencesCount,
       documentsCount
     } });
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {
+    });
     handleApiError(res, err);
   } finally {
     client.release();
@@ -14338,11 +14843,12 @@ async function handlePlatformAuditDetail(auditId, res) {
 async function handlePlatformTenantUsageSummary(tenantId, res) {
   const client = await pool.connect();
   try {
+    await client.query("BEGIN");
     await client.query("SET LOCAL app.platform_bypass = 'true'");
     const { rows: tenantRows } = await client.query("SELECT 1 FROM tenant_app.tenants WHERE tenant_id=$1 LIMIT 1", [tenantId]);
     if (!tenantRows.length) return json(res, 404, { code: "NOT_FOUND", message: "\u79DF\u6237\u4E0D\u5B58\u5728" });
-    const [casesR, cluesR, evsR, docsR, usersR, tenantR] = await Promise.all([
-      client.query("SELECT COUNT(*) as c FROM tenant_app.cases WHERE tenant_id=$1", [tenantId]),
+    const caseSnapshot = await queryTenantCaseSnapshotForPlatform(client, tenantId);
+    const [cluesR, evsR, docsR, usersR, tenantR] = await Promise.all([
       client.query("SELECT COUNT(*) as c FROM tenant_app.case_clue WHERE tenant_id=$1", [tenantId]),
       client.query("SELECT COUNT(*) as c FROM tenant_app.evidences WHERE tenant_id=$1", [tenantId]),
       client.query("SELECT COUNT(*) as c FROM tenant_app.documents WHERE tenant_id=$1", [tenantId]),
@@ -14354,8 +14860,9 @@ async function handlePlatformTenantUsageSummary(tenantId, res) {
       "SELECT MAX(created_at) as last_at FROM tenant_app.audit_events WHERE tenant_id=$1",
       [tenantId]
     );
+    await client.query("COMMIT");
     json(res, 200, { code: "OK", data: {
-      casesCount: parseInt(casesR.rows[0].c),
+      casesCount: caseSnapshot.totalCases,
       cluesCount: parseInt(cluesR.rows[0].c),
       evidencesCount: parseInt(evsR.rows[0].c),
       documentsCount: parseInt(docsR.rows[0].c),
@@ -14366,6 +14873,8 @@ async function handlePlatformTenantUsageSummary(tenantId, res) {
       lastActivityAt: actRows[0]?.last_at?.toISOString() || null
     } });
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {
+    });
     handleApiError(res, err);
   } finally {
     client.release();
@@ -14374,17 +14883,19 @@ async function handlePlatformTenantUsageSummary(tenantId, res) {
 async function handlePlatformTenantActivitySummary(tenantId, res) {
   const client = await pool.connect();
   try {
+    await client.query("BEGIN");
     await client.query("SET LOCAL app.platform_bypass = 'true'");
     const { rows: tenantRows } = await client.query("SELECT 1 FROM tenant_app.tenants WHERE tenant_id=$1 LIMIT 1", [tenantId]);
     if (!tenantRows.length) return json(res, 404, { code: "NOT_FOUND", message: "\u79DF\u6237\u4E0D\u5B58\u5728" });
-    const [recentCases, recentAudit, lastAct, highlights] = await Promise.all([
-      client.query("SELECT COUNT(*) as c FROM tenant_app.cases WHERE tenant_id=$1 AND created_at > NOW() - INTERVAL '30 days'", [tenantId]),
+    const caseSnapshot = await queryTenantCaseSnapshotForPlatform(client, tenantId);
+    const [recentAudit, lastAct, highlights] = await Promise.all([
       client.query("SELECT COUNT(*) as c FROM tenant_app.audit_events WHERE tenant_id=$1 AND created_at > NOW() - INTERVAL '7 days'", [tenantId]),
       client.query("SELECT MAX(created_at) as last_at FROM tenant_app.audit_events WHERE tenant_id=$1", [tenantId]),
       client.query("SELECT action_code, actor_user_id AS actor, target_type, target_id, created_at FROM tenant_app.audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 10", [tenantId])
     ]);
+    await client.query("COMMIT");
     json(res, 200, { code: "OK", data: {
-      recentCaseCount: parseInt(recentCases.rows[0].c),
+      recentCaseCount: caseSnapshot.recentCaseCount,
       recentAuditCount: parseInt(recentAudit.rows[0].c),
       lastActivityAt: lastAct.rows[0]?.last_at?.toISOString() || null,
       highlights: highlights.rows.map((r) => ({
@@ -14396,6 +14907,8 @@ async function handlePlatformTenantActivitySummary(tenantId, res) {
       }))
     } });
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {
+    });
     handleApiError(res, err);
   } finally {
     client.release();
@@ -15155,18 +15668,18 @@ function buildTeamVisibleCaseClause(alias, teamUsersParamRef, caseMemberCompat) 
   return `${alias}.owner_user_id = ANY(${teamUsersParamRef}::text[])`;
 }
 function isBusinessLeadTenantRoleCode(rawRoleCode) {
-  const roleCode = String(rawRoleCode || "").trim();
-  return roleCode === "TENANT_TEAM_LEAD" || roleCode === "team_lead" || roleCode === "TEAM_LEAD";
+  const normalizedRoleCode = normalizeTenantRoleCode(rawRoleCode);
+  return normalizedRoleCode === "TENANT_TEAM_LEAD" || isTenantAdminRoleCode(normalizedRoleCode || rawRoleCode);
 }
 async function canUserViewAllCases(client, tenantId, userId) {
   if (!tenantId || !userId) return false;
-  const { rows: permRows } = await client.query(
-    `SELECT 1 FROM tenant_app.user_roles ur
-     JOIN tenant_app.role_permissions rp ON rp.role_id = ur.role_id
-     WHERE ur.user_id=$1 AND ur.tenant_id=$2 AND rp.permission_code IN ('case.view.all','case.view.team') LIMIT 1`,
-    [userId, tenantId]
-  );
-  return permRows.length > 0;
+  const permissionContext = await buildUserPermissionContext(client, tenantId, userId, null);
+  const orgRoleCodes = new Set((permissionContext.orgRoleCodes || []).map((code) => normalizeTenantRoleCode(code) || String(code || "").trim()));
+  if ([...orgRoleCodes].some((code) => isTenantAdminRoleCode(code))) {
+    return true;
+  }
+  const orgPermissions = new Set(permissionContext.orgPermissions || []);
+  return orgPermissions.has("case.view.all") || orgPermissions.has("case.view.team");
 }
 async function resolveCurrentTenantScope(client, req) {
   const tenantId = await setTenantContext2(client, req);
@@ -15176,7 +15689,7 @@ async function resolveCurrentTenantScope(client, req) {
     userId: userId || null
   };
 }
-async function resolveCurrentTeamScope(client, req, tenantScope) {
+async function resolveCurrentTeamScope(client, req, tenantScope, options = {}) {
   const teamId = extractCurrentTeamIdHint(req);
   if (!teamId) {
     return { teamId: null, memberUserIds: [], forceEmpty: false, source: "implicit-visibility" };
@@ -15191,7 +15704,7 @@ async function resolveCurrentTeamScope(client, req, tenantScope) {
     [tenantScope.tenantId, teamId]
   );
   const memberUserIds = [...new Set((rows || []).map((row) => normalizeScopeHintValue(row.user_id)).filter(Boolean))];
-  if (tenantScope.userId && memberUserIds.length && !memberUserIds.includes(tenantScope.userId)) {
+  if (tenantScope.userId && memberUserIds.length && !memberUserIds.includes(tenantScope.userId) && options.allowNonMember !== true) {
     const err = new Error("Current team context is forbidden for this user");
     err.status = 403;
     err.statusCode = 403;
@@ -15213,11 +15726,11 @@ async function resolveCaseVisibilityScope(client, req, options = {}) {
     throw err;
   }
   const caseMemberCompat = await getCaseMemberCompatibility(client);
-  const teamScope = await resolveCurrentTeamScope(client, req, tenantScope);
   let canViewAll = false;
   if (options.respectVisibilityPermission !== false && tenantScope.userId) {
     canViewAll = await canUserViewAllCases(client, tenantScope.tenantId, tenantScope.userId);
   }
+  const teamScope = await resolveCurrentTeamScope(client, req, tenantScope, { allowNonMember: canViewAll });
   return {
     ...tenantScope,
     caseMemberCompat,
@@ -15285,6 +15798,40 @@ async function requireVisibleCaseInScope(client, req, caseId, options = {}) {
     tenantId: caseScopeContext.tenantId,
     caseScopeContext,
     scopedCase
+  };
+}
+async function requireVisibleProceedingInScope(client, req, proceedingId, options = {}) {
+  const tenantId = await setTenantContext2(client, req);
+  await ensureProceedingsTable(client);
+  const { rows } = await client.query(
+    `SELECT id, case_id, procedure_category_l1, procedure_category_l2
+       FROM tenant_app.proceedings
+      WHERE id = $1 AND tenant_id = $2
+      LIMIT 1`,
+    [proceedingId, tenantId]
+  );
+  if (!rows.length) {
+    return null;
+  }
+  const proceeding = rows[0];
+  const access = options.permissionCode
+    ? await requireVisibleCasePermission(client, req, proceeding.case_id, options.permissionCode)
+    : null;
+  const visibleCase = access?.visibleCase || await requireVisibleCaseInScope(client, req, proceeding.case_id);
+  if (!visibleCase) {
+    return null;
+  }
+  return {
+    tenantId: visibleCase.tenantId,
+    proceeding: {
+      id: proceeding.id,
+      caseId: proceeding.case_id,
+      procedureCategoryL1: proceeding.procedure_category_l1,
+      procedureCategoryL2: proceeding.procedure_category_l2
+    },
+    visibleCase,
+    permissionContext: access?.ctx || null,
+    userId: access?.userId || null
   };
 }
 
@@ -16882,6 +17429,12 @@ const TENANT_ROLE_ALIAS_MAP = {
   TEAM_LEAD: "TENANT_TEAM_LEAD",
   team_admin: "TEAM_ADMIN",
   TEAM_ADMIN: "TEAM_ADMIN",
+  tenant_team_admin: "TEAM_ADMIN",
+  TENANT_TEAM_ADMIN: "TEAM_ADMIN",
+  admin: "TEAM_ADMIN",
+  ADMIN: "TEAM_ADMIN",
+  org_admin: "TEAM_ADMIN",
+  ORG_ADMIN: "TEAM_ADMIN",
   lead_lawyer: "TENANT_EXEC_LAWYER",
   LEAD_LAWYER: "TENANT_EXEC_LAWYER",
   associate_lawyer: "TENANT_EXEC_LAWYER",
@@ -16910,7 +17463,7 @@ const TENANT_ROLE_SORT_ORDER = {
 };
 
 const TENANT_ROLE_BACKWARD_MAP = {
-  TEAM_ADMIN: ["team_admin", "TEAM_ADMIN"],
+  TEAM_ADMIN: ["team_admin", "TEAM_ADMIN", "tenant_team_admin", "TENANT_TEAM_ADMIN", "admin", "ADMIN", "org_admin", "ORG_ADMIN"],
   TENANT_TEAM_LEAD: ["team_lead", "TEAM_LEAD"],
   TENANT_EXEC_LAWYER: ["associate_lawyer", "ASSOCIATE_LAWYER", "lead_lawyer", "LEAD_LAWYER", "case_operator", "CASE_OPERATOR", "lawyer", "LAWYER"],
   TENANT_LAWYER_ASSISTANT: ["paralegal", "PARALEGAL", "assistant", "ASSISTANT"],
@@ -16953,6 +17506,15 @@ function normalizeTenantRoleCode(rawCode) {
   if (TENANT_ROLE_ALIAS_MAP[raw.toUpperCase()])
     return TENANT_ROLE_ALIAS_MAP[raw.toUpperCase()];
   return raw;
+}
+
+function isTenantAdminRoleCode(rawRoleCode) {
+  const normalizedRoleCode = normalizeTenantRoleCode(rawRoleCode);
+  if (normalizedRoleCode === "TEAM_ADMIN") {
+    return true;
+  }
+  const upperRoleCode = String(rawRoleCode || "").trim().toUpperCase();
+  return ["TEAM_ADMIN", "TENANT_TEAM_ADMIN", "ADMIN", "ORG_ADMIN"].includes(upperRoleCode);
 }
 
 function pickPrimaryRoleCode(roleCodes, fallbackRoleCode) {
@@ -18429,7 +18991,7 @@ async function requirePermission(client, req, permCode) {
   const payload = extractJwtPayload(req) || {};
   const userId = payload.user_id || payload.sub;
   const role = payload.role_code || payload.role || '';
-  if (role === 'admin' || role === 'team_lead' || role === 'TEAM_LEAD' || role === 'TENANT_TEAM_LEAD') return;
+  if (isTenantAdminRoleCode(role) || isBusinessLeadTenantRoleCode(role)) return;
   const tid = await setTenantContext2(client, req);
   const ctx = await buildUserPermissionContext(client, tid, userId, null);
   const allPerms = new Set([...(ctx.orgPermissions || []), ...(ctx.casePermissions || [])]);
@@ -20009,29 +20571,30 @@ async function nextEntityNoWithFallback(client, options) {
 }
 async function ensureInvestigationTracksTable(client) {
   const exists = (await client.query("SELECT to_regclass('tenant_app.investigation_tracks') IS NOT NULL AS ok")).rows[0]?.ok;
-  if (!exists) {
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS tenant_app.investigation_tracks (
-        id character varying(64) PRIMARY KEY,
-        tenant_id character varying(64) NOT NULL,
-        case_id character varying(64) NOT NULL,
-        type character varying(64),
-        title character varying(255),
-        note text,
-        status character varying(32) DEFAULT 'OPEN',
-        result character varying(32) DEFAULT 'PENDING',
-        result_amount numeric,
-        operator character varying(100),
-        related_clue_id character varying(64),
-        file_id character varying(64),
-        file_name character varying(255),
-        occurred_at timestamp with time zone,
-        created_by character varying(100),
-        created_at timestamp without time zone DEFAULT NOW(),
-        updated_at timestamp without time zone DEFAULT NOW()
-      )
-    `);
+  if (exists) {
+    return;
   }
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS tenant_app.investigation_tracks (
+      id character varying(64) PRIMARY KEY,
+      tenant_id character varying(64) NOT NULL,
+      case_id character varying(64) NOT NULL,
+      type character varying(64),
+      title character varying(255),
+      note text,
+      status character varying(32) DEFAULT 'OPEN',
+      result character varying(32) DEFAULT 'PENDING',
+      result_amount numeric,
+      operator character varying(100),
+      related_clue_id character varying(64),
+      file_id character varying(64),
+      file_name character varying(255),
+      occurred_at timestamp with time zone,
+      created_by character varying(100),
+      created_at timestamp without time zone DEFAULT NOW(),
+      updated_at timestamp without time zone DEFAULT NOW()
+    )
+  `);
   await client.query(`ALTER TABLE tenant_app.investigation_tracks ADD COLUMN IF NOT EXISTS note text`);
   await client.query(`ALTER TABLE tenant_app.investigation_tracks ADD COLUMN IF NOT EXISTS status character varying(32) DEFAULT 'OPEN'`);
   await client.query(`ALTER TABLE tenant_app.investigation_tracks ADD COLUMN IF NOT EXISTS result character varying(32) DEFAULT 'PENDING'`);
@@ -20067,36 +20630,37 @@ async function ensureInvestigationTracksTable(client) {
 }
 async function ensureProceedingsTable(client) {
   const exists = (await client.query("SELECT to_regclass('tenant_app.proceedings') IS NOT NULL AS ok")).rows[0]?.ok;
-  if (!exists) {
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS tenant_app.proceedings (
-        id character varying(64) PRIMARY KEY,
-        tenant_id character varying(64) NOT NULL,
-        case_id character varying(64) NOT NULL,
-        procedure_category_l1 character varying(64),
-        procedure_category_l2 character varying(64),
-        proceeding_no character varying(128),
-        title character varying(255),
-        filing_court character varying(255),
-        cause_of_action character varying(255),
-        status character varying(32) DEFAULT 'ACTIVE',
-        stage_code character varying(64),
-        is_primary boolean DEFAULT FALSE,
-        principal_amount numeric,
-        currency_code character varying(16) DEFAULT 'CNY',
-        filed_at date,
-        closed_at date,
-        close_type character varying(64),
-        source_type character varying(32),
-        source_record_id character varying(64),
-        extra_data jsonb,
-        created_by character varying(100),
-        updated_by character varying(100),
-        created_at timestamp with time zone DEFAULT NOW(),
-        updated_at timestamp with time zone DEFAULT NOW()
-      )
-    `);
+  if (exists) {
+    return;
   }
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS tenant_app.proceedings (
+      id character varying(64) PRIMARY KEY,
+      tenant_id character varying(64) NOT NULL,
+      case_id character varying(64) NOT NULL,
+      procedure_category_l1 character varying(64),
+      procedure_category_l2 character varying(64),
+      proceeding_no character varying(128),
+      title character varying(255),
+      filing_court character varying(255),
+      cause_of_action character varying(255),
+      status character varying(32) DEFAULT 'ACTIVE',
+      stage_code character varying(64),
+      is_primary boolean DEFAULT FALSE,
+      principal_amount numeric,
+      currency_code character varying(16) DEFAULT 'CNY',
+      filed_at date,
+      closed_at date,
+      close_type character varying(64),
+      source_type character varying(32),
+      source_record_id character varying(64),
+      extra_data jsonb,
+      created_by character varying(100),
+      updated_by character varying(100),
+      created_at timestamp with time zone DEFAULT NOW(),
+      updated_at timestamp with time zone DEFAULT NOW()
+    )
+  `);
   await client.query(`ALTER TABLE tenant_app.proceedings ADD COLUMN IF NOT EXISTS procedure_category_l1 character varying(64)`);
   await client.query(`ALTER TABLE tenant_app.proceedings ADD COLUMN IF NOT EXISTS procedure_category_l2 character varying(64)`);
   await client.query(`ALTER TABLE tenant_app.proceedings ADD COLUMN IF NOT EXISTS proceeding_no character varying(128)`);
@@ -20217,6 +20781,109 @@ function normalizeProceedingConvertExecutionBasisAnchor(value) {
   }
   return Object.keys(anchor).length ? anchor : null;
 }
+async function withPlatformReadAccess(client, callback) {
+  const { rows } = await client.query("SELECT current_setting('app.platform_bypass', true) AS value");
+  const previousValue = String(rows[0]?.value || "");
+  await client.query("SELECT set_config('app.platform_bypass', 'true', false)");
+  try {
+    return await callback();
+  } finally {
+    if (previousValue) {
+      await client.query("SELECT set_config('app.platform_bypass', $1, false)", [previousValue]).catch(() => {
+      });
+    } else {
+      await client.query("RESET app.platform_bypass").catch(() => {
+      });
+    }
+  }
+}
+async function findDefaultPlatformWorkflowTemplateId(client, procedureType) {
+  if (!procedureType) {
+    return null;
+  }
+  return withPlatformReadAccess(client, async () => {
+    const { rows } = await client.query(
+      `SELECT id
+         FROM platform_app.workflow_templates
+        WHERE procedure_type=$1 AND is_default=true AND status='ACTIVE'
+        LIMIT 1`,
+      [procedureType]
+    );
+    return rows[0]?.id || null;
+  });
+}
+async function getPlatformWorkflowTemplate(client, templateId) {
+  if (!templateId) {
+    return null;
+  }
+  return withPlatformReadAccess(client, async () => {
+    const { rows } = await client.query(
+      `SELECT *
+         FROM platform_app.workflow_templates
+        WHERE id=$1 AND status='ACTIVE'
+        LIMIT 1`,
+      [templateId]
+    );
+    return rows[0] || null;
+  });
+}
+async function listPlatformWorkflowTemplateNodes(client, templateId) {
+  if (!templateId) {
+    return [];
+  }
+  return withPlatformReadAccess(client, async () => {
+    const { rows } = await client.query(
+      `SELECT *
+         FROM platform_app.workflow_template_nodes
+        WHERE template_id=$1
+        ORDER BY sort_order`,
+      [templateId]
+    );
+    return rows || [];
+  });
+}
+async function loadPlatformWorkflowTemplateMap(client, templateIds) {
+  const normalizedIds = [...new Set((templateIds || []).map((value) => String(value || "").trim()).filter(Boolean))];
+  if (!normalizedIds.length) {
+    return /* @__PURE__ */ new Map();
+  }
+  return withPlatformReadAccess(client, async () => {
+    const { rows } = await client.query(
+      `SELECT id, template_name, procedure_type
+         FROM platform_app.workflow_templates
+        WHERE id = ANY($1::text[])`,
+      [normalizedIds]
+    );
+    return new Map((rows || []).map((row) => [row.id, row]));
+  });
+}
+async function loadWorkflowTemplateMap(client, tenantId, templateIds) {
+  const normalizedIds = [...new Set((templateIds || []).map((value) => String(value || "").trim()).filter(Boolean))];
+  if (!normalizedIds.length) {
+    return /* @__PURE__ */ new Map();
+  }
+  const templateMap = /* @__PURE__ */ new Map();
+  if (tenantId) {
+    const { rows } = await client.query(
+      `SELECT id, template_name, procedure_type
+         FROM tenant_app.workflow_templates
+        WHERE tenant_id = $1 AND id = ANY($2::text[])`,
+      [tenantId, normalizedIds]
+    );
+    for (const row of rows || []) {
+      templateMap.set(String(row.id), row);
+    }
+  }
+  const platformIds = normalizedIds.filter((id) => !templateMap.has(id));
+  if (!platformIds.length) {
+    return templateMap;
+  }
+  const platformTemplateMap = await loadPlatformWorkflowTemplateMap(client, platformIds);
+  for (const [id, row] of platformTemplateMap.entries()) {
+    templateMap.set(String(id), row);
+  }
+  return templateMap;
+}
 async function requireProceedingConvertPermission(client, req, caseId) {
   const visibleCase = await requireVisibleCaseInScope(client, req, caseId);
   if (!visibleCase) {
@@ -20265,29 +20932,22 @@ async function tryAutoCreateProceedingWorkflow(client, tenantId, proceedingId, p
   if (!normalizedType) {
     return "未确定默认工作流模板类型，已跳过自动初始化";
   }
-  const tplR = await client.query(
-    `SELECT id FROM platform_app.workflow_templates WHERE procedure_type=$1 AND is_default=true AND status='ACTIVE' LIMIT 1`,
-    [normalizedType]
-  );
-  if (!tplR.rows.length) {
+  const tplId = await findDefaultPlatformWorkflowTemplateId(client, normalizedType);
+  if (!tplId) {
     return `未匹配到 ${normalizedType} 的默认工作流模板，已跳过自动初始化`;
   }
-  const tplId = tplR.rows[0].id;
-  const nodesR = await client.query(
-    `SELECT id, node_code, node_name, weight, sort_order FROM platform_app.workflow_template_nodes WHERE template_id=$1 ORDER BY sort_order`,
-    [tplId]
-  );
-  if (!nodesR.rows.length) {
+  const nodes = await listPlatformWorkflowTemplateNodes(client, tplId);
+  if (!nodes.length) {
     return `默认工作流模板 ${tplId} 未配置节点，已跳过自动初始化`;
   }
   const wiId = (await client.query("SELECT gen_random_uuid()::varchar AS id")).rows[0].id;
-  const firstNodeId = nodesR.rows[0].id;
+  const firstNodeId = nodes[0].id;
   await client.query(
     `INSERT INTO tenant_app.proceeding_workflow_instances (id, tenant_id, proceeding_id, template_id, current_node_id, progress, status)
      VALUES ($1,$2,$3,$4,$5,0,'ACTIVE')`,
     [wiId, tenantId, proceedingId, tplId, firstNodeId]
   );
-  for (const node of nodesR.rows) {
+  for (const node of nodes) {
     const nodeInstanceId = (await client.query("SELECT gen_random_uuid()::varchar AS id")).rows[0].id;
     const isFirst = node.id === firstNodeId;
     await client.query(
@@ -24675,12 +25335,11 @@ function platformApiMiddleware() {
         const DM_ACCESS_KEY_SECRET = process.env.DM_ACCESS_KEY_SECRET || "";
         const DM_SENDER = "noreply@legalcoop.cn";
         async function sendEmailCode(toEmail, code) {
-          if (!DM_ACCESS_KEY_ID || !DM_ACCESS_KEY_SECRET) {
-            console.warn("[auth] DirectMail credentials are not configured; skip email code delivery");
-            return;
-          }
           const crypto2 = await import("node:crypto");
           const https = await import("node:https");
+          if (!DM_ACCESS_KEY_ID || !DM_ACCESS_KEY_SECRET) {
+            throw new Error("DM email config missing: set DM_ACCESS_KEY_ID and DM_ACCESS_KEY_SECRET");
+          }
           function percentEncode(str) {
             return encodeURIComponent(str).replace(/\+/g, "%20").replace(/\*/g, "%2A").replace(/%7E/g, "~");
           }
@@ -26294,7 +26953,15 @@ function platformApiMiddleware() {
           return;
         }
         const legacyPlatformRoutePath = String(url || "").split("?")[0] || "";
-        if (/^\/api\/platform\//.test(legacyPlatformRoutePath) && !/^\/api\/platform\/auth\//.test(legacyPlatformRoutePath)) {
+        const isLegacyPublicPlatformLprReadRoute = m === "GET" && (
+          legacyPlatformRoutePath === "/api/platform/rates/lpr"
+          || legacyPlatformRoutePath.startsWith("/api/platform/rates/lpr/")
+        );
+        if (
+          /^\/api\/platform\//.test(legacyPlatformRoutePath)
+          && !/^\/api\/platform\/auth\//.test(legacyPlatformRoutePath)
+          && !isLegacyPublicPlatformLprReadRoute
+        ) {
           const legacyPlatformAuthCtx = requirePlatformRole(req, res);
           if (!legacyPlatformAuthCtx) return;
         }
@@ -30995,16 +31662,16 @@ function platformApiMiddleware() {
                   }
                 }
               }
+              const lastActivityExpr = await buildCaseLastActivityExpr(client, "c");
               if (statusFilter) {
                 const normalizedStatusFilter = normalizeTeamLifecycleStatus(statusFilter);
-                if (TEAM_LIFECYCLE_STATES.includes(normalizedStatusFilter)) {
-                  where += ` AND c.lifecycle_status = $${idx}`;
-                  vals.push(normalizedStatusFilter);
+                if (TEAM_HANDLING_DISPLAY_STATES.includes(normalizedStatusFilter)) {
+                  where += ` AND ${buildCaseHandlingStatusWhere(normalizedStatusFilter, "c", lastActivityExpr)}`;
                 } else {
                   where += ` AND c.status = $${idx}`;
                   vals.push(statusFilter);
+                  idx++;
                 }
-                idx++;
               }
               where = appendCaseLensViewWhere(where, viewFilter, {
                 caseAlias: "c",
@@ -31049,6 +31716,7 @@ function platformApiMiddleware() {
               const dataQ = `SELECT c.id, c.case_no, c.case_title, c.stage_code, c.status,
                                     c.risk_level, c.principal_amount, c.client_name,
                                     c.client_visible, ${intakeDateExpr}, c.updated_at, c.owner_user_id,
+                                    ${lastActivityExpr} AS last_activity_at,
                                     c.case_type, c.reject_reason, c.filing_court,
                                     c.process_stage, c.close_type, c.lifecycle_status,
                                     ${caseCategoryExpr},
@@ -31166,6 +31834,10 @@ function platformApiMiddleware() {
                 processStage: r.process_stage || "PRE_LIT_PREP",
                 closeType: r.close_type || null,
                 lifecycleStatus: normalizeTeamLifecycleStatus(r.lifecycle_status || "PROCESSING"),
+                handlingStatus: deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at),
+                handlingStatusLabel: getTeamHandlingStatusLabel(deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at)),
+                lastActivityAt: toIsoDateTimeOrNull(r.last_activity_at),
+                stalledSince: deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at) === "STALLED" ? toIsoDateTimeOrNull(r.last_activity_at) : null,
                 mainStatusCode: r.main_status_code || deriveMainStatusByLegacyFields({ processStage: r.process_stage, closeType: r.close_type, lifecycleStatus: r.lifecycle_status }),
                 preProcedureTypeCode: r.pre_procedure_type_code || null,
                 executionProgressStatusCode: r.execution_progress_status_code || null,
@@ -31229,16 +31901,16 @@ function platformApiMiddleware() {
                 vals.push(codes);
                 idx++;
               }
+              const lastActivityExpr = await buildCaseLastActivityExpr(client, "c");
               if (statusFilter) {
                 const normalizedStatusFilter = normalizeTeamLifecycleStatus(statusFilter);
-                if (TEAM_LIFECYCLE_STATES.includes(normalizedStatusFilter)) {
-                  where += ` AND c.lifecycle_status = $${idx}`;
-                  vals.push(normalizedStatusFilter);
+                if (TEAM_HANDLING_DISPLAY_STATES.includes(normalizedStatusFilter)) {
+                  where += ` AND ${buildCaseHandlingStatusWhere(normalizedStatusFilter, "c", lastActivityExpr)}`;
                 } else {
                   where += ` AND c.status = $${idx}`;
                   vals.push(statusFilter);
+                  idx++;
                 }
-                idx++;
               }
               if (riskLevel) {
                 where += ` AND c.risk_level = $${idx}`;
@@ -31286,6 +31958,7 @@ function platformApiMiddleware() {
               const dataQ = `SELECT c.id, c.case_no, c.case_title, c.stage_code, c.status,
                                     c.risk_level, c.principal_amount, c.client_name,
                                     c.client_visible, ${intakeDateExpr}, c.updated_at, c.owner_user_id,
+                                    ${lastActivityExpr} AS last_activity_at,
                                     c.case_type, c.reject_reason, c.filing_court,
                                     c.process_stage, c.close_type, c.lifecycle_status,
                                     ${caseCategoryExpr},
@@ -31403,6 +32076,10 @@ function platformApiMiddleware() {
                 processStage: r.process_stage || "PRE_LIT_PREP",
                 closeType: r.close_type || null,
                 lifecycleStatus: normalizeTeamLifecycleStatus(r.lifecycle_status || "PROCESSING"),
+                handlingStatus: deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at),
+                handlingStatusLabel: getTeamHandlingStatusLabel(deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at)),
+                lastActivityAt: toIsoDateTimeOrNull(r.last_activity_at),
+                stalledSince: deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at) === "STALLED" ? toIsoDateTimeOrNull(r.last_activity_at) : null,
                 mainStatusCode: r.main_status_code || deriveMainStatusByLegacyFields({ processStage: r.process_stage, closeType: r.close_type, lifecycleStatus: r.lifecycle_status }),
                 preProcedureTypeCode: r.pre_procedure_type_code || null,
                 executionProgressStatusCode: r.execution_progress_status_code || null,
@@ -31774,10 +32451,12 @@ function platformApiMiddleware() {
           const amountSourceTypeExpr = hasAmountSourceTypeColumn ? "c.amount_source_type" : "NULL::text AS amount_source_type";
           const amountSourceNoteExpr = hasAmountSourceNoteColumn ? "c.amount_source_note" : "NULL::text AS amount_source_note";
           const amountSummaryJsonExpr = hasAmountSummaryJsonColumn ? "c.amount_summary_json" : "NULL::jsonb AS amount_summary_json";
+          const lastActivityExpr = await buildCaseLastActivityExpr(client, "c");
           const { rows } = await client.query(
             `SELECT c.id, c.case_no, c.case_title, c.stage_code, c.status,
                     c.risk_level, c.case_type, c.principal_amount, c.client_name,
                     c.filing_court, c.client_visible, c.created_at, c.updated_at,
+                    ${lastActivityExpr} AS last_activity_at,
                     c.stage_data, c.reject_reason, c.owner_user_id,
                     ${caseCategoryExpr},
                     ${calculationBaseDateExpr},
@@ -32001,6 +32680,10 @@ function platformApiMiddleware() {
             processStage: r.process_stage || "PRE_LIT_PREP",
             closeType: r.close_type || null,
             lifecycleStatus: normalizeTeamLifecycleStatus(r.lifecycle_status || "PROCESSING"),
+            handlingStatus: deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at),
+            handlingStatusLabel: getTeamHandlingStatusLabel(deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at)),
+            lastActivityAt: toIsoDateTimeOrNull(r.last_activity_at),
+            stalledSince: deriveTeamHandlingStatus(r.lifecycle_status, r.last_activity_at) === "STALLED" ? toIsoDateTimeOrNull(r.last_activity_at) : null,
             mainStatusCode: resolvedMainStatusCode,
             preProcedureTypeCode: r.pre_procedure_type_code || null,
             executionProgressStatusCode: r.execution_progress_status_code || null,
@@ -32293,7 +32976,7 @@ function platformApiMiddleware() {
             if (/^A\d{10}$/.test(normalizedCaseNo)) {
               caseNo = normalizedCaseNo;
             }
-            const lifecycleStatus = status === "PENDING_REVIEW" ? "INTAKE_REVIEWING" : "PROCESSING";
+            const lifecycleStatus = "STARTING";
             const lifecycleConstraintRes = await client.query(
               `SELECT pg_get_constraintdef(c.oid) AS def
                  FROM pg_constraint c
@@ -32304,15 +32987,20 @@ function platformApiMiddleware() {
               ["tenant_app", "cases"]
             );
             const lifecycleConstraintDef = String(lifecycleConstraintRes.rows[0]?.def || "").toUpperCase();
-            const hasModernLifecycleValues = lifecycleConstraintDef.includes("'PROCESSING'") || lifecycleConstraintDef.includes("'INTAKE_REVIEWING'");
-            const usesLegacyLifecycleConstraint = !hasModernLifecycleValues && (
+            const hasHandlingV2LifecycleValues = lifecycleConstraintDef.includes("'STARTING'") || lifecycleConstraintDef.includes("'HANDLING_TERMINATED'");
+            const hasFiveStateLifecycleValues = lifecycleConstraintDef.includes("'PROCESSING'") || lifecycleConstraintDef.includes("'INTAKE_REVIEWING'");
+            const usesLegacyLifecycleConstraint = !hasHandlingV2LifecycleValues && !hasFiveStateLifecycleValues && (
               lifecycleConstraintDef.includes("'IN_PROGRESS'") ||
               lifecycleConstraintDef.includes("'INTAKE_REVIEW'") ||
               lifecycleConstraintDef.includes("'MANDATE_TERMINATED'")
             );
-            const lifecycleStatusForInsert = usesLegacyLifecycleConstraint
-              ? status === "PENDING_REVIEW" ? "INTAKE_REVIEW" : "IN_PROGRESS"
-              : lifecycleStatus;
+            const lifecycleStatusForInsert = hasHandlingV2LifecycleValues
+              ? lifecycleStatus
+              : usesLegacyLifecycleConstraint
+                ? "INTAKE_REVIEW"
+                : hasFiveStateLifecycleValues
+                  ? "INTAKE_REVIEWING"
+                  : lifecycleStatus;
             const isFullProcessWithEnforcementBasis = agencyModel.agencyScope === "FULL_PROCESS" && agencyModel.baseStatus === "HAS_ENFORCEMENT_BASIS";
             const isNonlitCurrentProcedureNode = requestedCurrentProcedureNode === "NONLITIGATION_ACTIVE";
             const isLitigationCurrentProcedureNode = requestedCurrentProcedureNode === "LITIGATION_ACTIVE";
@@ -33896,7 +34584,7 @@ function platformApiMiddleware() {
               if (!caseRows.length) return json(res, 404, { code: "NOT_FOUND", message: "\u6848\u4EF6\u4E0D\u5B58\u5728" });
               const cs = caseRows[0];
               const fromStage = cs.main_status_code ||
-                deriveMainStatusByLegacyFields({ processStage: cs.process_stage, lifecycleStatus: "IN_PROGRESS" });
+                deriveMainStatusByLegacyFields({ processStage: cs.process_stage, lifecycleStatus: "PROCESSING" });
               const TRANSITIONS = {
                 "PRE_PROCEDURE_NOT_STARTED":           { to: "PRE_PROCEDURE_ONGOING",                requiredDocType: "\u8BC9\u8BBC/\u4EF2\u88C1\u53D7\u7406\u901A\u77E5\u4E66" },
                 "PRE_PROCEDURE_ONGOING":               { to: "PRE_EXECUTION",                        requiredDocType: "\u751F\u6548\u6CD5\u5F8B\u6587\u4E66" },
@@ -34091,17 +34779,18 @@ function platformApiMiddleware() {
               let effectiveRules = allowedRows;
               if (!effectiveRules.length) {
                 const defaultTransitions = {
-                  INTAKE_REVIEWING: ["PENDING_SIGN_OR_ACCEPT", "PROCESSING"],
-                  PENDING_SIGN_OR_ACCEPT: ["PROCESSING", "INTAKE_REVIEWING"],
-                  PROCESSING: ["CLOSURE_PENDING_ARCHIVE"],
-                  CLOSURE_PENDING_ARCHIVE: ["ARCHIVED", "PROCESSING"],
+                  STARTING: ["PROCESSING", "PAUSED", "HANDLING_TERMINATED"],
+                  PROCESSING: ["PAUSED", "COMPLETED", "HANDLING_TERMINATED", "STARTING"],
+                  PAUSED: ["PROCESSING", "HANDLING_TERMINATED", "COMPLETED"],
+                  HANDLING_TERMINATED: ["PROCESSING", "ARCHIVED"],
+                  COMPLETED: ["ARCHIVED", "PROCESSING"],
                   ARCHIVED: []
                 };
                 const defaults = defaultTransitions[currentStatus] || [];
                 effectiveRules = defaults.map((to) => ({
                   to_status_code: to,
-                  high_privilege_required: false,
-                  audit_reason_required: to === "PROCESSING"
+                  high_privilege_required: ["HANDLING_TERMINATED", "COMPLETED", "ARCHIVED"].includes(currentStatus) && ["STARTING", "PROCESSING", "PAUSED"].includes(to),
+                  audit_reason_required: isTeamLifecycleRollback(currentStatus, to)
                 }));
               }
               const allowedTransitions = effectiveRules.map((row) => row.to_status_code);
@@ -34181,17 +34870,17 @@ function platformApiMiddleware() {
                     notify(client, {
                       tenantId, userId: lawyerId, type: 'CASE_STAGE_CHANGED',
                       title: '案件状态变更',
-                      content: `${cn} 已流转至 ${toStatusNormalized}`,
+                      content: `${cn} 已流转至 ${getTeamHandlingStatusLabel(toStatusNormalized)}`,
                       relatedId: caseId, relatedType: 'CASE',
                       caseId, caseName: cn, link: `/app/cases/${caseId}`, sendEmail: false
                     }).catch(() => {});
                   }
                 } catch {}
                 // 系统自动事件：终本 / 恢复执行
-                if (['CLOSURE_PENDING_ARCHIVE', 'ARCHIVED', 'CLOSED'].includes(toStatusNormalized)) {
+                if (['HANDLING_TERMINATED', 'COMPLETED', 'ARCHIVED'].includes(toStatusNormalized)) {
                   emitCaseEvent(client, { tenantId, caseId, eventCode: 'EVT_CASE_TERMINATED', payload: { fromStatus: currentStatus, toStatus: toStatusNormalized }, triggeredBy: operatorId, req }).catch(() => {});
-                } else if (['PROCESSING', 'INVESTIGATION', 'ENFORCEMENT'].includes(toStatusNormalized) &&
-                           ['CLOSURE_PENDING_ARCHIVE', 'ARCHIVED', 'CLOSED'].includes(currentStatus)) {
+                } else if (['STARTING', 'PROCESSING'].includes(toStatusNormalized) &&
+                           ['HANDLING_TERMINATED', 'COMPLETED', 'ARCHIVED'].includes(currentStatus)) {
                   emitCaseEvent(client, { tenantId, caseId, eventCode: 'EVT_CASE_RESUMED', payload: { fromStatus: currentStatus, toStatus: toStatusNormalized }, triggeredBy: operatorId, req }).catch(() => {});
                 }
                 json(res, 200, {
@@ -39989,12 +40678,12 @@ function platformApiMiddleware() {
            ═══════════════════════════════════════════════════════════ */
         /* GET /api/tenant/cases/filter-options */
         if (m === "GET" && /^\/api\/tenant\/cases\/filter-options\/?$/.test(url)) {
-          (async()=>{const client=await pool.connect();try{const caseScopeContext=await resolveCaseVisibilityScope(client,req,{requireUser:true});const caseScope=buildCaseScopeWhere(caseScopeContext,"c");let stages=[],caseTypes=[],riskLevels=[];try{const r=await client.query(`SELECT DISTINCT c.stage_code FROM tenant_app.cases c ${caseScope.whereSql} AND c.stage_code IS NOT NULL`,caseScope.params);stages=r.rows.map(r=>r.stage_code);}catch{}try{const r=await client.query(`SELECT DISTINCT c.case_type FROM tenant_app.cases c ${caseScope.whereSql} AND c.case_type IS NOT NULL`,caseScope.params);caseTypes=r.rows.map(r=>r.case_type);}catch{}try{const r=await client.query(`SELECT DISTINCT c.risk_level FROM tenant_app.cases c ${caseScope.whereSql} AND c.risk_level IS NOT NULL`,caseScope.params);riskLevels=r.rows.map(r=>r.risk_level);}catch{}json(res,200,{code:"OK",data:{stages,caseTypes,riskLevels,roles:MY_CASE_ROLE_FILTER_OPTIONS,statuses:['ACTIVE','CLOSED','CANCELLED','SUSPENDED']}});}catch(err){handleApiError(res,err);}finally{client.release();}})();return;
+          (async()=>{const client=await pool.connect();try{const caseScopeContext=await resolveCaseVisibilityScope(client,req,{requireUser:true});const caseScope=buildCaseScopeWhere(caseScopeContext,"c");let stages=[],caseTypes=[],riskLevels=[];try{const r=await client.query(`SELECT DISTINCT c.stage_code FROM tenant_app.cases c ${caseScope.whereSql} AND c.stage_code IS NOT NULL`,caseScope.params);stages=r.rows.map(r=>r.stage_code);}catch{}try{const r=await client.query(`SELECT DISTINCT c.case_type FROM tenant_app.cases c ${caseScope.whereSql} AND c.case_type IS NOT NULL`,caseScope.params);caseTypes=r.rows.map(r=>r.case_type);}catch{}try{const r=await client.query(`SELECT DISTINCT c.risk_level FROM tenant_app.cases c ${caseScope.whereSql} AND c.risk_level IS NOT NULL`,caseScope.params);riskLevels=r.rows.map(r=>r.risk_level);}catch{}json(res,200,{code:"OK",data:{stages,caseTypes,riskLevels,roles:MY_CASE_ROLE_FILTER_OPTIONS,statuses:TEAM_HANDLING_DISPLAY_STATES}});}catch(err){handleApiError(res,err);}finally{client.release();}})();return;
         }
         /* POST /api/tenant/cases/:id/close */
         const caseCloseMatch = url.match(/^\/api\/tenant\/cases\/([^/]+)\/close\/?$/);
         if (caseCloseMatch && m === "POST") {
-          const caseId=decodeURIComponent(caseCloseMatch[1]);(async()=>{const client=await pool.connect();try{const visibleCase=await requireVisibleCaseInScope(client,req,caseId);if(!visibleCase)return json(res,404,{code:"NOT_FOUND",message:"Case not found"});const tid=visibleCase.tenantId;await setTenantContext2(client,req);const body=await readJsonBody(req);const userId=extractUserId(req)||"system";const actorRoleCode=extractJwtPayload(req)?.role_code||extractJwtPayload(req)?.role||null;const closeType=normalizeLegacyCloseType(body.closeType);await client.query("BEGIN");await client.query(`UPDATE tenant_app.cases SET status='CLOSED',close_type=$3,lifecycle_status='CLOSURE_PENDING_ARCHIVE',closed_at=NOW(),updated_at=NOW() WHERE id=$1 AND tenant_id=$2`,[caseId,tid,closeType]);const mainStatusCode=deriveMainStatusByLegacyFields({processStage:'CLOSED',closeType,lifecycleStatus:'CLOSURE_PENDING_ARCHIVE'});await upsertCaseCurrentStatus(client,{caseId,mainStatusCode,preProcedureTypeCode:null,executionProgressStatusCode:null,executionCloseTypeCode:deriveExecutionCloseTypeByLegacyCloseType(closeType),terminationReasonCode:closeType==='SETTLED_CLOSE'?'SETTLEMENT_WITHDRAWAL':null,lawyerEntryStageCode:mapMainStatusToLawyerEntryStage(mainStatusCode),isRecoverable:closeType==='TERMINATED_CLOSE',updatedBy:userId,remark:'DIRECT_CLOSE'});await logAuditEvent(client,{tenantId:tid,userId,roleCode:actorRoleCode,actionCode:"CLOSE",targetType:"CASE",targetId:caseId,resultCode:"SUCCESS",reason:"案件结案",extra:{closeType,reason:body.reason||null}});await client.query("COMMIT");json(res,200,{code:"OK",data:{caseId,status:'CLOSED'}});}catch(err){try{await client.query("ROLLBACK");}catch{}handleApiError(res,err);}finally{client.release();}})();return;
+          const caseId=decodeURIComponent(caseCloseMatch[1]);(async()=>{const client=await pool.connect();try{const visibleCase=await requireVisibleCaseInScope(client,req,caseId);if(!visibleCase)return json(res,404,{code:"NOT_FOUND",message:"Case not found"});const tid=visibleCase.tenantId;await setTenantContext2(client,req);const body=await readJsonBody(req);const userId=extractUserId(req)||"system";const actorRoleCode=extractJwtPayload(req)?.role_code||extractJwtPayload(req)?.role||null;const closeType=normalizeLegacyCloseType(body.closeType);await client.query("BEGIN");await client.query(`UPDATE tenant_app.cases SET status='CLOSED',close_type=$3,lifecycle_status='COMPLETED',closed_at=NOW(),updated_at=NOW() WHERE id=$1 AND tenant_id=$2`,[caseId,tid,closeType]);const mainStatusCode=deriveMainStatusByLegacyFields({processStage:'CLOSED',closeType,lifecycleStatus:'COMPLETED'});await upsertCaseCurrentStatus(client,{caseId,mainStatusCode,preProcedureTypeCode:null,executionProgressStatusCode:null,executionCloseTypeCode:deriveExecutionCloseTypeByLegacyCloseType(closeType),terminationReasonCode:closeType==='SETTLED_CLOSE'?'SETTLEMENT_WITHDRAWAL':null,lawyerEntryStageCode:mapMainStatusToLawyerEntryStage(mainStatusCode),isRecoverable:closeType==='TERMINATED_CLOSE',updatedBy:userId,remark:'DIRECT_CLOSE'});await logAuditEvent(client,{tenantId:tid,userId,roleCode:actorRoleCode,actionCode:"CLOSE",targetType:"CASE",targetId:caseId,resultCode:"SUCCESS",reason:"案件结案",extra:{closeType,reason:body.reason||null}});await client.query("COMMIT");json(res,200,{code:"OK",data:{caseId,status:'CLOSED'}});}catch(err){try{await client.query("ROLLBACK");}catch{}handleApiError(res,err);}finally{client.release();}})();return;
         }
         /* GET /api/tenant/cases/:id/summary */
         const caseSummaryMatch = url.match(/^\/api\/tenant\/cases\/([^/]+)\/summary\/?$/);
@@ -41793,7 +42482,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const visibleCase = await requireVisibleCaseInScope(client, req, caseId);
+              if (!visibleCase) return json(res, 404, { code: "NOT_FOUND", message: "Case not found" });
+              const tid = visibleCase.tenantId;
               await ensureProceedingsTable(client);
               const { rows } = await client.query(
                 `SELECT id, case_id, procedure_category_l1, procedure_category_l2,
@@ -41844,7 +42535,8 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const access = await requireVisibleCasePermission(client, req, caseId, "case.edit");
+              const tid = access.visibleCase.tenantId;
               await ensureProceedingsTable(client);
               const userId = extractUserId(req);
               const body = await parseBody(req);
@@ -41869,27 +42561,9 @@ function platformApiMiddleware() {
               try {
                 const catL2 = body.procedureCategoryL2 || body.procedureCategoryL1 || null;
                 if (catL2) {
-                  const tplR = await client.query(
-                    `SELECT id FROM platform_app.workflow_templates WHERE procedure_type=$1 AND is_default=true AND status='ACTIVE' LIMIT 1`, [catL2]);
-                  if (tplR.rows.length) {
-                    const tplId = tplR.rows[0].id;
-                    const wiId = (await client.query("SELECT gen_random_uuid()::varchar AS id")).rows[0].id;
-                    // Fetch template nodes
-                    const nodesR = await client.query(
-                      `SELECT id, node_code, node_name, weight, sort_order FROM platform_app.workflow_template_nodes WHERE template_id=$1 ORDER BY sort_order`, [tplId]);
-                    const firstNodeId = nodesR.rows[0]?.id || null;
-                    await client.query(
-                      `INSERT INTO tenant_app.proceeding_workflow_instances (id, tenant_id, proceeding_id, template_id, current_node_id, progress, status)
-                       VALUES ($1,$2,$3,$4,$5,0,'ACTIVE')`, [wiId, tid, id, tplId, firstNodeId]);
-                    // Create node instances
-                    for (const n of nodesR.rows) {
-                      const niId = (await client.query("SELECT gen_random_uuid()::varchar AS id")).rows[0].id;
-                      const isFirst = n.id === firstNodeId;
-                      await client.query(
-                        `INSERT INTO tenant_app.proceeding_node_instances (id, tenant_id, workflow_instance_id, template_node_id, node_code, node_name, status, sort_order, weight, reached_at)
-                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-                        [niId, tid, wiId, n.id, n.node_code, n.node_name, isFirst ? 'ACTIVE' : 'PENDING', n.sort_order, n.weight, isFirst ? new Date() : null]);
-                    }
+                  const workflowWarning = await tryAutoCreateProceedingWorkflow(client, tid, id, catL2);
+                  if (workflowWarning) {
+                    console.warn('[WF] auto-create workflow instance skipped:', workflowWarning);
                   }
                 }
               } catch (wfErr) { /* workflow creation is non-blocking */ console.warn('[WF] auto-create workflow instance failed:', wfErr.message); }
@@ -41926,7 +42600,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const visibleCase = await requireVisibleCaseInScope(client, req, caseId);
+              if (!visibleCase) return json(res, 404, { code: "NOT_FOUND", message: "Case not found" });
+              const tid = visibleCase.tenantId;
               await ensureProceedingsTable(client);
               const { rows } = await client.query(
                 `SELECT id, case_id, procedure_category_l1, procedure_category_l2,
@@ -41964,7 +42640,8 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const access = await requireVisibleCasePermission(client, req, caseId, "case.edit");
+              const tid = access.visibleCase.tenantId;
               await ensureProceedingsTable(client);
               const userId = extractUserId(req);
               const body = await parseBody(req);
@@ -42013,7 +42690,8 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const access = await requireVisibleCasePermission(client, req, caseId, "case.edit");
+              const tid = access.visibleCase.tenantId;
               await ensureProceedingsTable(client);
               // Block deleting the primary proceeding if it's the only one
               const { rows: countRows } = await client.query(
@@ -42036,7 +42714,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              await setTenantContext2(client, req);
+              const visibleCase = await requireVisibleCaseInScope(client, req, caseId);
+              if (!visibleCase) return json(res, 404, { code: 'NOT_FOUND', message: 'Case not found' });
+              const tid = visibleCase.tenantId;
               const { rows: procTblRows } = await client.query(`SELECT to_regclass('tenant_app.proceedings') IS NOT NULL AS ok`);
               if (!procTblRows[0]?.ok) {
                 return json(res, 200, { proceedings: [], projectTotal: {
@@ -42053,7 +42733,7 @@ function platformApiMiddleware() {
               // 1) All proceedings for this case
               const { rows: procs } = await client.query(
                 `SELECT id, title, proceeding_no, procedure_category_l1, status, principal_amount, is_primary
-                 FROM tenant_app.proceedings WHERE case_id=$1 ORDER BY is_primary DESC, created_at`, [caseId]);
+                 FROM tenant_app.proceedings WHERE case_id=$1 AND tenant_id=$2 ORDER BY is_primary DESC, created_at`, [caseId, tid]);
               // 2) Latest non-voided calc run per proceeding (including null proceeding_id for legacy)
               const { rows: latestRuns } = await client.query(
                 `SELECT DISTINCT ON (COALESCE(proceeding_id, '__NONE__'))
@@ -42061,8 +42741,8 @@ function platformApiMiddleware() {
                    total_principal, total_interest, total_overdue, total_fees, total_paid, grand_total,
                    created_at
                  FROM tenant_app.case_interest_calc_runs
-                 WHERE case_id=$1 AND status <> 'VOIDED'
-                 ORDER BY COALESCE(proceeding_id, '__NONE__'), created_at DESC`, [caseId]);
+                 WHERE case_id=$1 AND tenant_id=$2 AND status <> 'VOIDED'
+                 ORDER BY COALESCE(proceeding_id, '__NONE__'), created_at DESC`, [caseId, tid]);
               // Build per-proceeding summary
               const runMap = {};
               for (const r of latestRuns) {
@@ -42119,13 +42799,21 @@ function platformApiMiddleware() {
             try {
               const params = new URLSearchParams(url.split("?")[1] || "");
               const procType = params.get("procedureType") || null;
-              let where = "WHERE status='ACTIVE'";
-              const vals = [];
-              if (procType) { where += " AND procedure_type=$1"; vals.push(procType); }
-              const tplR = await client.query(
-                `SELECT t.*, (SELECT json_agg(n ORDER BY n.sort_order) FROM platform_app.workflow_template_nodes n WHERE n.template_id=t.id) AS nodes
-                 FROM platform_app.workflow_templates t ${where} ORDER BY procedure_type, is_default DESC`, vals);
-              const items = tplR.rows.map(t => ({
+              const templateRows = await withPlatformReadAccess(client, async () => {
+                let where = "WHERE t.status='ACTIVE'";
+                const vals = [];
+                if (procType) {
+                  where += " AND t.procedure_type=$1";
+                  vals.push(procType);
+                }
+                const tplR = await client.query(
+                  `SELECT t.*, (SELECT json_agg(n ORDER BY n.sort_order) FROM platform_app.workflow_template_nodes n WHERE n.template_id=t.id) AS nodes
+                   FROM platform_app.workflow_templates t ${where} ORDER BY t.procedure_type, t.is_default DESC`,
+                  vals
+                );
+                return tplR.rows || [];
+              });
+              const items = templateRows.map(t => ({
                 id: t.id, procedureType: t.procedure_type, templateName: t.template_name,
                 description: t.description, isDefault: t.is_default, nodeCount: t.node_count,
                 version: t.version, status: t.status,
@@ -42160,13 +42848,18 @@ function platformApiMiddleware() {
               const procType = params.get('procedureType') || null;
 
               // 平台模板
-              const ptVals = procType ? [procType] : [];
-              const ptWhere = procType ? "WHERE t.status='ACTIVE' AND (t.procedure_type=$1 OR t.procedure_type IS NULL)" : "WHERE t.status='ACTIVE'";
-              const ptR = await client.query(
-                `SELECT t.id, t.procedure_type, t.template_name, t.description, t.is_default, t.node_count, t.version, t.status,
-                        'PLATFORM' AS source_type, NULL AS source_template_id,
-                        (SELECT json_agg(n ORDER BY n.sort_order) FROM platform_app.workflow_template_nodes n WHERE n.template_id=t.id) AS nodes
-                 FROM platform_app.workflow_templates t ${ptWhere} ORDER BY t.is_default DESC, t.template_name`, ptVals);
+              const platformTemplateRows = await withPlatformReadAccess(client, async () => {
+                const ptVals = procType ? [procType] : [];
+                const ptWhere = procType ? "WHERE t.status='ACTIVE' AND (t.procedure_type=$1 OR t.procedure_type IS NULL)" : "WHERE t.status='ACTIVE'";
+                const ptR = await client.query(
+                  `SELECT t.id, t.procedure_type, t.template_name, t.description, t.is_default, t.node_count, t.version, t.status,
+                          'PLATFORM' AS source_type, NULL AS source_template_id,
+                          (SELECT json_agg(n ORDER BY n.sort_order) FROM platform_app.workflow_template_nodes n WHERE n.template_id=t.id) AS nodes
+                   FROM platform_app.workflow_templates t ${ptWhere} ORDER BY t.is_default DESC, t.template_name`,
+                  ptVals
+                );
+                return ptR.rows || [];
+              });
 
               // 租户模板（已含 RLS 过滤）
               const ttVals = procType ? [procType] : [];
@@ -42190,7 +42883,7 @@ function platformApiMiddleware() {
               });
               const items = [
                 ...ttR.rows.map(t => mapTemplate(t, 'TENANT')),
-                ...ptR.rows.map(t => mapTemplate(t, 'PLATFORM')),
+                ...platformTemplateRows.map(t => mapTemplate(t, 'PLATFORM')),
               ];
               json(res, 200, { code: 'OK', data: items });
             } catch (err) { handleApiError(res, err); } finally { client.release(); }
@@ -42208,12 +42901,9 @@ function platformApiMiddleware() {
               const tid = await setTenantContext2(client, req);
               const body = await readBody(req);
               // 查源模板
-              const srcR = await client.query(
-                `SELECT * FROM platform_app.workflow_templates WHERE id=$1 AND status='ACTIVE'`, [platformTplId]);
-              if (!srcR.rows.length) return json(res, 404, { code: 'NOT_FOUND', message: 'Platform template not found' });
-              const src = srcR.rows[0];
-              const srcNodes = (await client.query(
-                `SELECT * FROM platform_app.workflow_template_nodes WHERE template_id=$1 ORDER BY sort_order`, [platformTplId])).rows;
+              const src = await getPlatformWorkflowTemplate(client, platformTplId);
+              if (!src) return json(res, 404, { code: 'NOT_FOUND', message: 'Platform template not found' });
+              const srcNodes = await listPlatformWorkflowTemplateNodes(client, platformTplId);
 
               const newId = 'WFT-T-' + Math.random().toString(36).slice(2, 10).toUpperCase();
               const newName = body.templateName || (src.template_name + '（副本）');
@@ -42336,14 +43026,17 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const proceedingAccess = await requireVisibleProceedingInScope(client, req, procId);
+              if (!proceedingAccess) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
+              const tid = proceedingAccess.tenantId;
               const wiR = await client.query(
-                `SELECT wi.*, wt.template_name, wt.procedure_type
-                 FROM tenant_app.proceeding_workflow_instances wi
-                 LEFT JOIN platform_app.workflow_templates wt ON wt.id=wi.template_id
-                 WHERE wi.proceeding_id=$1 AND wi.tenant_id=$2`, [procId, tid]);
+                `SELECT *
+                   FROM tenant_app.proceeding_workflow_instances wi
+                  WHERE wi.proceeding_id=$1 AND wi.tenant_id=$2`, [procId, tid]);
               if (!wiR.rows.length) return json(res, 200, { code: "OK", data: null });
               const wi = wiR.rows[0];
+              const templateMap = await loadWorkflowTemplateMap(client, tid, [wi.template_id]);
+              const templateMeta = templateMap.get(String(wi.template_id || "")) || null;
               const niR = await client.query(
                 `SELECT * FROM tenant_app.proceeding_node_instances
                  WHERE workflow_instance_id=$1 AND tenant_id=$2 ORDER BY sort_order`, [wi.id, tid]);
@@ -42355,8 +43048,8 @@ function platformApiMiddleware() {
               }));
               json(res, 200, { code: "OK", data: {
                 instanceId: wi.id, proceedingId: wi.proceeding_id,
-                templateId: wi.template_id, templateName: wi.template_name,
-                procedureType: wi.procedure_type,
+                templateId: wi.template_id, templateName: templateMeta?.template_name || '未配置流程',
+                procedureType: templateMeta?.procedure_type || null,
                 currentNodeId: wi.current_node_id, progress: wi.progress,
                 status: wi.status, startedAt: wi.started_at, completedAt: wi.completed_at,
                 nodes
@@ -42373,11 +43066,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
-              // verify proceeding
-              const procR = await client.query(
-                `SELECT id FROM tenant_app.proceedings WHERE id=$1 AND tenant_id=$2`, [procId, tid]);
-              if (!procR.rows.length) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
+              const proceedingAccess = await requireVisibleProceedingInScope(client, req, procId);
+              if (!proceedingAccess) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
+              const tid = proceedingAccess.tenantId;
 
               // get workflow instance
               const wiR = await client.query(
@@ -42442,17 +43133,15 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const proceedingAccess = await requireVisibleProceedingInScope(client, req, procId, { permissionCode: 'task.create' });
+              if (!proceedingAccess) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
+              const tid = proceedingAccess.tenantId;
               const userId = extractUserId(req);
               const userName = extractUserName(req);
               const body = await readJsonBody(req);
               if (!body.title || !body.title.trim()) return json(res, 400, { code: "TITLE_REQUIRED", message: "Task title is required" });
 
-              // verify proceeding and get case_id
-              const procR = await client.query(
-                `SELECT id, case_id FROM tenant_app.proceedings WHERE id=$1 AND tenant_id=$2`, [procId, tid]);
-              if (!procR.rows.length) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
-              const caseId = procR.rows[0].case_id;
+              const caseId = proceedingAccess.caseId;
 
               // verify node if specified
               let nodeInstanceId = body.nodeInstanceId || null;
@@ -42494,7 +43183,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const proceedingAccess = await requireVisibleProceedingInScope(client, req, procId, { permissionCode: 'case.edit' });
+              if (!proceedingAccess) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
+              const tid = proceedingAccess.tenantId;
               const userId = extractUserId(req);
               const body = await readJsonBody(req);
               const targetNodeId = body.targetNodeId || null;
@@ -42589,7 +43280,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const proceedingAccess = await requireVisibleProceedingInScope(client, req, procId, { permissionCode: 'case.edit' });
+              if (!proceedingAccess) return json(res, 404, { code: "NOT_FOUND", message: "Proceeding not found" });
+              const tid = proceedingAccess.tenantId;
               const body = await readJsonBody(req);
               // Check if already has workflow
               const existR = await client.query(
@@ -42619,39 +43312,34 @@ function platformApiMiddleware() {
                 if (tplId) tplScope = 'TENANT';
               }
               if (!tplId && catL2) {
-                const tplR = await client.query(
-                  `SELECT id FROM platform_app.workflow_templates WHERE procedure_type=$1 AND is_default=true AND status='ACTIVE' LIMIT 1`, [catL2]);
-                tplId = tplR.rows[0]?.id || null;
+                tplId = await findDefaultPlatformWorkflowTemplateId(client, catL2);
                 // Fallback 1: L1 category
                 if (!tplId) {
                   const catL1 = procR.rows[0].procedure_category_l1;
                   if (catL1) {
-                    const fb1R = await client.query(
-                      `SELECT id FROM platform_app.workflow_templates WHERE procedure_type=$1 AND is_default=true AND status='ACTIVE' LIMIT 1`, [catL1]);
-                    tplId = fb1R.rows[0]?.id || null;
+                    tplId = await findDefaultPlatformWorkflowTemplateId(client, catL1);
                   }
                 }
                 // Fallback 2: CIVIL_LITIGATION as universal default
                 if (!tplId) {
-                  const fb2R = await client.query(
-                    `SELECT id FROM platform_app.workflow_templates WHERE procedure_type='CIVIL_LITIGATION' AND is_default=true AND status='ACTIVE' LIMIT 1`);
-                  tplId = fb2R.rows[0]?.id || null;
+                  tplId = await findDefaultPlatformWorkflowTemplateId(client, 'CIVIL_LITIGATION');
                 }
               }
               if (!tplId) return json(res, 400, { code: "NO_TEMPLATE", message: "No matching workflow template found" });
 
               // 根据 scope 从对应表取节点
               const nodesTable = tplScope === 'TENANT' ? 'tenant_app.workflow_template_nodes' : 'platform_app.workflow_template_nodes';
-              const nodesR = await client.query(
-                `SELECT id, node_code, node_name, weight, sort_order FROM ${nodesTable} WHERE template_id=$1 ORDER BY sort_order`, [tplId]);
-              if (!nodesR.rows.length) return json(res, 400, { code: "EMPTY_TEMPLATE", message: "Template has no nodes" });
+              const nodes = tplScope === 'TENANT'
+                ? (await client.query(`SELECT id, node_code, node_name, weight, sort_order FROM ${nodesTable} WHERE template_id=$1 ORDER BY sort_order`, [tplId])).rows
+                : await listPlatformWorkflowTemplateNodes(client, tplId);
+              if (!nodes.length) return json(res, 400, { code: "EMPTY_TEMPLATE", message: "Template has no nodes" });
 
               const wiId = (await client.query("SELECT gen_random_uuid()::varchar AS id")).rows[0].id;
-              const firstNodeId = nodesR.rows[0].id;
+              const firstNodeId = nodes[0].id;
               await client.query(
                 `INSERT INTO tenant_app.proceeding_workflow_instances (id, tenant_id, proceeding_id, template_id, current_node_id, progress, status)
                  VALUES ($1,$2,$3,$4,$5,0,'ACTIVE')`, [wiId, tid, procId, tplId, firstNodeId]);
-              for (const n of nodesR.rows) {
+              for (const n of nodes) {
                 const niId = (await client.query("SELECT gen_random_uuid()::varchar AS id")).rows[0].id;
                 const isFirst = n.id === firstNodeId;
                 await client.query(
@@ -42659,7 +43347,7 @@ function platformApiMiddleware() {
                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
                   [niId, tid, wiId, n.id, n.node_code, n.node_name, isFirst ? 'ACTIVE' : 'PENDING', n.sort_order, n.weight, isFirst ? new Date() : null]);
               }
-              json(res, 201, { code: "OK", data: { instanceId: wiId, templateId: tplId, nodeCount: nodesR.rows.length } });
+              json(res, 201, { code: "OK", data: { instanceId: wiId, templateId: tplId, nodeCount: nodes.length } });
             } catch (err) { handleApiError(res, err); } finally { client.release(); }
           })();
           return;
@@ -42672,7 +43360,9 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const visibleCase = await requireVisibleCaseInScope(client, req, caseId);
+              if (!visibleCase) return json(res, 404, { code: "NOT_FOUND", message: "Case not found" });
+              const tid = visibleCase.tenantId;
               // fetch all proceedings with their workflow progress
               const r = await client.query(
                 `SELECT p.id, p.title, p.proceeding_no, p.status AS proc_status, p.is_primary,
@@ -42719,27 +43409,30 @@ function platformApiMiddleware() {
           (async () => {
             const client = await pool.connect();
             try {
-              const tid = await setTenantContext2(client, req);
+              const visibleCase = await requireVisibleCaseInScope(client, req, caseId);
+              if (!visibleCase) return json(res, 404, { code: "NOT_FOUND", message: "Case not found" });
+              const tid = visibleCase.tenantId;
               const { rows: procTblRows } = await client.query(`SELECT to_regclass('tenant_app.proceedings') IS NOT NULL AS ok`);
               if (!procTblRows[0]?.ok) {
                 return json(res, 200, { code: "OK", data: [] });
               }
               const r = await client.query(
-                `SELECT wi.id, wi.proceeding_id, wi.progress, wi.status, wi.current_node_id,
-                        wt.template_name, wt.procedure_type,
+                `SELECT wi.id, wi.proceeding_id, wi.template_id, wi.progress, wi.status, wi.current_node_id,
                         p.title AS proceeding_title, p.proceeding_no,
+                        p.procedure_category_l1, p.procedure_category_l2,
                         (SELECT node_name FROM tenant_app.proceeding_node_instances pni
                          WHERE pni.workflow_instance_id=wi.id AND pni.status='ACTIVE' LIMIT 1) AS current_node_name
                  FROM tenant_app.proceeding_workflow_instances wi
-                 LEFT JOIN platform_app.workflow_templates wt ON wt.id=wi.template_id
                  LEFT JOIN tenant_app.proceedings p ON p.id=wi.proceeding_id
                  WHERE p.case_id=$1 AND wi.tenant_id=$2
                  ORDER BY p.is_primary DESC, p.created_at`, [caseId, tid]);
+              const templateMap = await loadWorkflowTemplateMap(client, tid, r.rows.map((row) => row.template_id));
               const items = r.rows.map(row => ({
                 instanceId: row.id, proceedingId: row.proceeding_id,
                 proceedingTitle: row.proceeding_title, proceedingNo: row.proceeding_no,
                 progress: row.progress, status: row.status,
-                templateName: row.template_name, procedureType: row.procedure_type,
+                templateName: templateMap.get(String(row.template_id || ""))?.template_name || '未配置流程',
+                procedureType: templateMap.get(String(row.template_id || ""))?.procedure_type || row.procedure_category_l2 || row.procedure_category_l1 || 'PROCEEDING',
                 currentNodeName: row.current_node_name
               }));
               json(res, 200, { code: "OK", data: items });
@@ -42767,5 +43460,6 @@ var vite_config_default = defineConfig({
   }
 });
 export {
+  startLprAutoSyncScheduler,
   vite_config_default as default
 };

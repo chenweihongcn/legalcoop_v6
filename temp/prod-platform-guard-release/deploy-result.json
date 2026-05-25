@@ -1,0 +1,30 @@
+{
+  "releasedAt": "2026-05-19T16:30:30.090Z",
+  "remoteBundle": "/opt/legalcoop/legalcoop-api-node/vite-config-bundle.mjs",
+  "remoteServer": "/opt/legalcoop/legalcoop-api-node/server.mjs",
+  "backupDir": "/opt/legalcoop/backups/pre-hotfix-platform-guard-20260519-160800",
+  "backupExists": true,
+  "preBundleSha256": "9d27d8691b827bd0b277a9dfa02a46c58e485a9ea68f00548a972656393bfb07",
+  "preServerSha256": "93cf88492f98222d3cd2e737858c8e14b981acd05880f4285d81c5332560c610",
+  "localCandidateSha256": "6ec3d544f695f5fb745204cd06191b6b3223009447e588b499cb0bdff5a1b3b5",
+  "remoteTmpSha256": "6ec3d544f695f5fb745204cd06191b6b3223009447e588b499cb0bdff5a1b3b5",
+  "postBundleSha256": "6ec3d544f695f5fb745204cd06191b6b3223009447e588b499cb0bdff5a1b3b5",
+  "pm2Before": {
+    "status": "online",
+    "restartTime": 116,
+    "pid": 2051753,
+    "createdAt": "2026-05-19T08:58:58.761Z"
+  },
+  "pm2After": {
+    "status": "online",
+    "restartTime": 117,
+    "pid": 2078313,
+    "createdAt": "2026-05-19T16:30:32.674Z",
+    "unstableRestarts": 0
+  },
+  "restartStable": true,
+  "health": {
+    "internalTenantCheck": "200",
+    "externalLoginPage": 200
+  }
+}

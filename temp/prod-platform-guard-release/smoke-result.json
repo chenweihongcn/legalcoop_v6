@@ -1,0 +1,105 @@
+{
+  "executedAt": "2026-05-19T16:30:58.973Z",
+  "platformLoginPage": 200,
+  "anonymousPlatform": {
+    "status": 401,
+    "message": "UNAUTHORIZED Platform token required"
+  },
+  "platformAdmin": {
+    "loginStatus": 200,
+    "authMe": {
+      "status": 200,
+      "message": "OK"
+    },
+    "tenants": {
+      "status": 200,
+      "message": "OK"
+    },
+    "dashboard": {
+      "status": 200,
+      "message": "OK"
+    }
+  },
+  "selectedTenant": {
+    "tenantId": "T-RYMM3X",
+    "tenantSlug": "liangjian",
+    "teamAdmin": {
+      "loginName": "admin",
+      "roleCode": "TEAM_ADMIN",
+      "passwordUsed": "admin123"
+    },
+    "teamLead": {
+      "loginName": "panxueliang",
+      "roleCode": "TENANT_TEAM_LEAD",
+      "passwordUsed": "pxl036475"
+    },
+    "member": {
+      "loginName": "zhangchunxi",
+      "roleCode": "TENANT_EXEC_LAWYER",
+      "passwordUsed": "123456"
+    }
+  },
+  "teamAdminSmoke": {
+    "actor": "TEAM_ADMIN",
+    "tenants": {
+      "status": 401,
+      "message": "UNAUTHORIZED Platform token required"
+    },
+    "dashboard": {
+      "status": 401,
+      "message": "UNAUTHORIZED Platform token required"
+    }
+  },
+  "teamLeadSmoke": {
+    "actor": "TEAM_LEAD",
+    "tenants": {
+      "status": 401,
+      "message": "UNAUTHORIZED Platform token required"
+    },
+    "dashboard": {
+      "status": 401,
+      "message": "UNAUTHORIZED Platform token required"
+    }
+  },
+  "memberSmoke": {
+    "actor": "MEMBER",
+    "tenants": {
+      "status": 401,
+      "message": "UNAUTHORIZED Platform token required"
+    },
+    "dashboard": {
+      "status": 401,
+      "message": "UNAUTHORIZED Platform token required"
+    }
+  },
+  "tenantSmoke": {
+    "loginPage": 200,
+    "casesPage": 200,
+    "dashboardPage": 200,
+    "taskSummary": {
+      "status": 200,
+      "message": "OK"
+    },
+    "myTasks": {
+      "status": 200,
+      "message": "OK"
+    },
+    "caseList": {
+      "status": 200,
+      "message": "OK",
+      "caseId": "CASE-P9SWEMTT"
+    },
+    "caseDetail": {
+      "status": 200,
+      "message": "OK",
+      "caseId": "CASE-P9SWEMTT"
+    }
+  },
+  "browserSeed": {
+    "tenantToken": "[redacted-after-browser-smoke]",
+    "caseId": "CASE-P9SWEMTT",
+    "casesUrl": "https://legalcoop.cn/app/cases?view=all&scope=mine",
+    "dashboardUrl": "https://legalcoop.cn/app/personal-dashboard",
+    "caseDetailUrl": "https://legalcoop.cn/app/cases/CASE-P9SWEMTT/detail?tab=workbench"
+  }
+}

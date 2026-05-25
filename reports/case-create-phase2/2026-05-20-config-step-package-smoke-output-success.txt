@@ -1,0 +1,24 @@
+
+> legalcoop-web@0.0.0 smoke:case:create:config-step
+> node scripts/playwright-create-config-step-regression-smoke.mjs
+
+npm.cmd : [config-step-smoke] failed
+所在位置 行:1 字符: 197
++ ... eb; $output = (npm.cmd run smoke:case:create:config-step 2>&1 | Out-S ...
++                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([config-step-smoke] failed:String 
+   ) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Error: local API login failed: {"code":"TENANT_NOT_FOUND","message":"褰撳墠璁块棶鐨勫洟闃
+熶笉瀛樺湪鎴栨湭鍚敤"}
+    at assert (file:///I:/LegalCoop_v6/legalcoop-web/scripts/playwright-create-
+config-step-regression-smoke.mjs:35:11)
+    at loginByApi (file:///I:/LegalCoop_v6/legalcoop-web/scripts/playwright-cre
+ate-config-step-regression-smoke.mjs:70:3)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104
+:5)
+    at async main (file:///I:/LegalCoop_v6/legalcoop-web/scripts/playwright-cre
+ate-config-step-regression-smoke.mjs:335:16)
+
+EXIT=1

@@ -23,7 +23,9 @@ const checks = [
   },
   {
     name: 'Case member write supports userId fallback',
-    test: /if \(m === "PUT"\)/.test(src) && /if\(!r\.rowCount&&userId\)/.test(src),
+    test:
+      (/if \(m === "PUT"\)/.test(src) && /if\(!r\.rowCount&&userId\)/.test(src)) ||
+      (/async function updateCaseMemberRoleCompat\(/.test(src) && /const memberUserId = String\(userId \|\| ""\)\.trim\(\)/.test(src) && /if \(memberUserId\)/.test(src)),
   },
 ];
 

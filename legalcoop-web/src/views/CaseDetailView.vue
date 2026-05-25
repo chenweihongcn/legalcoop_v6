@@ -81,12 +81,14 @@ const railCollapsed = ref(false)
 const { lawyerOptions, lawyerOptionsLoading, lawyerOptionsError, fetchLawyerOptions } = useLawyerOptions()
 
 // ── Lifecycle ──
-const LIFECYCLE_STAGES = ['INTAKE_REVIEWING', 'PENDING_SIGN_OR_ACCEPT', 'PROCESSING', 'CLOSURE_PENDING_ARCHIVE', 'ARCHIVED'] as const
+const LIFECYCLE_STAGES = ['STARTING', 'PROCESSING', 'PAUSED', 'HANDLING_TERMINATED', 'COMPLETED', 'ARCHIVED'] as const
 const LIFECYCLE_LABELS: Record<string, string> = {
-  INTAKE_REVIEWING: '收案研判中',
-  PENDING_SIGN_OR_ACCEPT: '待确认接案',
+  STARTING: '启动中',
   PROCESSING: '办理中',
-  CLOSURE_PENDING_ARCHIVE: '办结待归档',
+  STALLED: '停滞中',
+  PAUSED: '暂停办理',
+  HANDLING_TERMINATED: '终止办理',
+  COMPLETED: '已办结',
   ARCHIVED: '已归档',
 }
 
@@ -102,6 +104,35 @@ const currentLifecycle = computed(() => {
 const currentObjectiveStageCode = computed(() => detail.value ? resolveBusinessStageCodeForDetail(detail.value) : 'FIRST_ENFORCEMENT')
 const currentLifecycleLabel = computed(() => LIFECYCLE_LABELS[currentLifecycle.value] || currentLifecycle.value)
 const currentObjectiveStageLabel = computed(() => resolveCurrentProcedureDisplayLabel(detail.value) || getMainStatusLabel(currentObjectiveStageCode.value) || currentObjectiveStageCode.value)
+type PreferredProceedingBranchKind = 'execution' | 'litigation' | 'arbitration' | 'nonlit' | ''
+const preferredProceedingBranchKind = computed<PreferredProceedingBranchKind>(() => {
+  const currentDetail = detail.value
+  if (!currentDetail) return ''
+
+  const domain = inferCaseBusinessDomain({
+    caseCategory: currentDetail.caseCategory,
+    caseType: currentDetail.caseType,
+    mainStatusCode: currentDetail.mainStatusCode,
+    stageCode: currentDetail.stageCode,
+  })
+
+  if (domain === 'litigation' || domain === 'arbitration' || domain === 'nonlit') {
+    return domain
+  }
+
+  const hasExecutionSignals = Boolean(
+    currentDetail.executionBasisNo
+    || currentDetail.creditorDocType
+    || currentDetail.executionProgressStatusCode
+    || currentDetail.executionCloseTypeCode
+    || currentDetail.terminationReasonCode
+    || currentDetail.isRecoverable
+    || /(EXEC|ENFORCEMENT)/.test(normalizeText(currentDetail.mainStatusCode).toUpperCase())
+    || /(EXEC|ENFORCEMENT)/.test(normalizeText(currentDetail.stageCode).toUpperCase()),
+  )
+
+  return domain === 'execution' || hasExecutionSignals ? 'execution' : ''
+})
 
 const canTransition = computed(() => canManageCaseGovernance.value)
 const availableTransitions = computed(() => LIFECYCLE_STAGES.filter(s => s !== currentLifecycle.value))
@@ -1457,7 +1488,10 @@ const closeSaving = ref(false)
 const closeError = ref('')
 const isClosed = computed(() => {
   const ls = String(detail.value?.lifecycleStatus || '').toUpperCase()
-  return ls === 'ARCHIVED' || ls === 'CLOSURE_PENDING_ARCHIVE' || detail.value?.status === 'CLOSED'
+  const handling = String(detail.value?.handlingStatus || '').toUpperCase()
+  return ['ARCHIVED', 'COMPLETED', 'HANDLING_TERMINATED'].includes(ls)
+    || ['ARCHIVED', 'COMPLETED', 'HANDLING_TERMINATED'].includes(handling)
+    || detail.value?.status === 'CLOSED'
 })
 
 function openCloseModal() {
@@ -1671,6 +1705,7 @@ onMounted(() => {
             v-if="activeTab === 'proceedings'"
             :caseId="caseId"
             :creditorDocType="(detail as any)?.creditorDocType"
+            :preferredBranchKind="preferredProceedingBranchKind"
             :selectedProceedingId="selectedProceedingId"
             @navigate="setActiveTab"
             @select="onProceedingSelect"
@@ -2181,23 +2216,23 @@ onMounted(() => {
   font-size: 0.875rem;
 }
 
-/* ═══ LEFT RAIL ═══ §7.1: 224-264px — Stone surface */
+/* ═══ LEFT RAIL ═══ §7.1: compact anchor rail */
 .cd-rail {
-  width: 248px;
-  min-width: 248px;
-  background: #eaf1ff;
+  width: 192px;
+  min-width: 192px;
+  background: transparent;
   display: flex;
   flex-direction: column;
-  padding: 8px 0;
-  gap: 0;
+  padding: 10px 8px 10px 0;
+  gap: 6px;
   position: sticky;
   top: 0;
   height: 100vh;
   overflow-y: auto;
-  overflow-x: visible;
+  overflow-x: hidden;
   transition: width 0.2s ease, min-width 0.2s ease;
   z-index: 1;
-  /* No border — tonal shift creates the break (§2 No-Line Rule) */
+  border-right: 1px solid rgba(17, 28, 45, 0.06);
 }
 .cd-rail--collapsed {
   width: 52px;
@@ -2217,10 +2252,12 @@ onMounted(() => {
   white-space: nowrap;
   text-transform: uppercase;
 }
-.cd-badge--INTAKE_REVIEWING { background: #0a66ff14; color: #0a66ff; }
-.cd-badge--PENDING_SIGN_OR_ACCEPT { background: #6d28d914; color: #6d28d9; }
+.cd-badge--STARTING { background: #0a66ff14; color: #0a66ff; }
 .cd-badge--PROCESSING { background: #0a66ff1a; color: #0037d0; }
-.cd-badge--CLOSURE_PENDING_ARCHIVE { background: #c51d1312; color: #c51d13; }
+.cd-badge--STALLED { background: #f59e0b16; color: #b45309; }
+.cd-badge--PAUSED { background: #4f638214; color: #4f6382; }
+.cd-badge--HANDLING_TERMINATED { background: #c51d1312; color: #c51d13; }
+.cd-badge--COMPLETED { background: #22c55e14; color: #15803d; }
 .cd-badge--ARCHIVED { background: #4f638214; color: #4f6382; }
 .cd-badge--closed { background: #22c55e14; color: #15803d; }
 .cd-badge--risk-HIGH { background: #c51d1316; color: #c51d13; }
@@ -2233,21 +2270,22 @@ onMounted(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0;
-  padding: 0;
+  gap: 2px;
+  padding: 0 10px 0 0;
   overflow-y: auto;
 }
 .cd-rail-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 16px;
-  height: 34px;
+  gap: 8px;
+  padding: 0 12px;
+  height: 32px;
   background: none;
   border: none;
-  border-left: 3px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: 0 10px 10px 0;
   cursor: pointer;
-  font-size: 0.8125rem;
+  font-size: 0.78125rem;
   font-weight: 500;
   color: #4f6382;
   transition: all 0.15s ease;
@@ -2255,23 +2293,28 @@ onMounted(() => {
   white-space: nowrap;
   position: relative;
 }
+.cd-rail-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .cd-rail-item:hover {
   color: #111c2d;
-  background: rgba(10, 102, 255, 0.03);
+  background: rgba(10, 102, 255, 0.045);
 }
 .cd-rail-item--active {
   color: #0a66ff;
   font-weight: 700;
-  background: rgba(10, 102, 255, 0.06);
+  background: rgba(10, 102, 255, 0.08);
   border-left-color: #0a66ff;
+  box-shadow: inset 0 0 0 1px rgba(10, 102, 255, 0.08);
 }
 .cd-rail-item--disabled {
   opacity: 0.35;
   cursor: default;
 }
 .cd-rail-item-dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #c4c5d9;
   flex-shrink: 0;
@@ -2283,16 +2326,16 @@ onMounted(() => {
 }
 .cd-rail-badge {
   margin-left: auto;
-  min-width: 18px;
-  height: 18px;
-  line-height: 18px;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
   text-align: center;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
   border-radius: 999px;
   background: #ef4444;
   color: #fff;
-  padding: 0 5px;
+  padding: 0 4px;
   flex-shrink: 0;
 }
 .cd-rail-item-icon {
@@ -2306,19 +2349,20 @@ onMounted(() => {
 .cd-rail-footer {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 10px 10px 0;
-  margin-top: 4px;
+  gap: 5px;
+  padding: 12px 10px 0 0;
+  margin-top: 8px;
+  border-top: 1px solid rgba(17, 28, 45, 0.06);
 }
 .cd-rail-action {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  background: #fff;
-  border: none;
-  border-radius: 4px;
-  font-size: 0.75rem;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(17, 28, 45, 0.06);
+  border-radius: 999px;
+  font-size: 0.71875rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.12s;
@@ -2326,7 +2370,8 @@ onMounted(() => {
   letter-spacing: 0.05px;
 }
 .cd-rail-action:hover {
-  background: #d6e6ff;
+  background: #fff;
+  border-color: rgba(10, 102, 255, 0.18);
 }
 .cd-rail-action--danger {
   color: #c51d13;
@@ -2337,14 +2382,14 @@ onMounted(() => {
 
 .cd-rail-collapse {
   position: absolute;
-  right: -14px;
+  right: -12px;
   top: 50%;
   transform: translateY(-50%);
-  width: 28px;
-  height: 56px;
+  width: 24px;
+  height: 48px;
   background: #fff;
   border: none;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 7px 7px 0;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -2835,7 +2880,10 @@ onMounted(() => {
   .cd-rail {
     width: 52px;
     min-width: 52px;
+    padding: 8px 0;
+    border-right: none;
   }
+  .cd-rail-nav { padding: 0; }
   .cd-rail-footer,
   .cd-rail-item-label { display: none; }
   .cd-rail-item { justify-content: center; padding: 0; border-left: none; }
@@ -2852,6 +2900,7 @@ onMounted(() => {
     position: relative;
     flex-direction: row;
     padding: 8px;
+    border-right: none;
     overflow-x: auto;
     overflow-y: hidden;
   }

@@ -140,7 +140,7 @@ const overviewDashboardMetrics = computed<DashboardStripMetric[]>(() => {
       key: 'totalCases',
       label: '案件总数',
       value: String(overview.value.scale.totalCases),
-      note: canOpenAllCases.value ? '点击查看所有案件' : '当前快照纳入的案件总量',
+      note: canOpenAllCases.value ? '点击进入案件中心' : '当前快照纳入的案件总量',
       clickable: canOpenAllCases.value,
     },
     {
@@ -222,14 +222,14 @@ function trendBarHeight(trends: RecoveryTrend[], amount: number): string {
     <!-- ═══ Header ═══ -->
     <header class="dashboard-header wb-print-surface">
       <div class="header-left">
-        <h1 class="page-title">智能总览</h1>
+        <h1 class="page-title">案件中心概况</h1>
         <span class="role-badge">{{ DASHBOARD_ROLE_META[dashboardRole].label }}</span>
       </div>
       <div class="header-right">
         <span v-if="overview" class="snapshot-time">
           数据更新于 {{ overview.snapshotAt?.substring(0, 16).replace('T', ' ') || '—' }}
         </span>
-        <WorkbenchActionButton v-if="canOpenAllCases" class="header-action" variant="secondary" size="sm" @click="goCases">所有案件</WorkbenchActionButton>
+        <WorkbenchActionButton v-if="canOpenAllCases" class="header-action" variant="secondary" size="sm" @click="goCases">案件中心</WorkbenchActionButton>
         <WorkbenchActionButton class="header-action" variant="secondary" size="sm" :disabled="loading" @click="loadOverview">
           {{ loading ? '加载中…' : '刷新总览' }}
         </WorkbenchActionButton>
@@ -709,7 +709,7 @@ function trendBarHeight(trends: RecoveryTrend[], amount: number): string {
       <WorkbenchActionButton variant="secondary" size="sm" @click="goMyWorkbench()">我的工作台</WorkbenchActionButton>
       <WorkbenchActionButton variant="secondary" size="sm" @click="goMyCases()">我的案件</WorkbenchActionButton>
       <WorkbenchActionButton variant="secondary" size="sm" @click="goMyTasks()">我的任务</WorkbenchActionButton>
-      <WorkbenchActionButton v-if="canOpenAllCases" variant="secondary" size="sm" @click="goCases()">所有案件</WorkbenchActionButton>
+      <WorkbenchActionButton v-if="canOpenAllCases" variant="secondary" size="sm" @click="goCases()">案件中心</WorkbenchActionButton>
       <WorkbenchActionButton size="sm" @click="router.push('/app/cases/create')">新建案件</WorkbenchActionButton>
     </section>
   </div>

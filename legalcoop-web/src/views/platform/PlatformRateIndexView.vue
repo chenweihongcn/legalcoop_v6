@@ -20,6 +20,7 @@ const entries = ref<LprRateHistoryEntry[]>([])
 const activeIndex = ref<LprIndexCode>('LPR_1Y')
 const actionResult = ref('')
 const actionError = ref('')
+const syncMeta = ref<Record<string, string>>({})
 
 const tokenMasked = ref('')
 const tokenInput = ref('')
@@ -35,6 +36,28 @@ const INDEX_OPTIONS: Array<{ code: LprIndexCode; label: string; description: str
   { code: 'LPR_1Y', label: '1年期 LPR', description: '短周期贷款报价利率' },
   { code: 'LPR_5Y', label: '5年期以上 LPR', description: '中长期贷款报价利率' },
 ]
+
+const SYNC_META_KEYS = [
+  'LPR_LAST_SYNC_STATUS',
+  'LPR_LAST_SYNC_TRIGGER',
+  'LPR_LAST_SYNC_AT',
+  'LPR_LAST_SYNC_SUMMARY',
+  'LPR_LAST_SYNC_ERROR',
+  'LPR_AUTO_SYNC_SCHEDULE',
+] as const
+
+const SYNC_STATUS_LABELS: Record<string, string> = {
+  SUCCESS: '同步成功',
+  FAILED: '同步失败',
+  CLEARED: '已清空',
+}
+
+const SYNC_TRIGGER_LABELS: Record<string, string> = {
+  MANUAL_SYNC: '管理员手动同步',
+  MANUAL_REBUILD: '管理员手动重建',
+  MANUAL_CLEAR: '管理员手动清空',
+  AUTO_SCHEDULE: '每月自动同步',
+}
 
 const FIXED_RULES = [
   {
@@ -56,6 +79,40 @@ const FIXED_RULES = [
 
 function displayRate(rateValue?: number | null) {
   return typeof rateValue === 'number' ? `${(rateValue * 100).toFixed(2)}%` : '-'
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return '-'
+  return String(value).slice(0, 10)
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return '-'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value).replace('T', ' ').slice(0, 16)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${year}-${month}-${day} ${hour}:${minute}`
+}
+
+function buildSyncMetaMap(rows: Array<{ configKey: string; configValue: string }>) {
+  return rows.reduce<Record<string, string>>((acc, row) => {
+    acc[row.configKey] = row.configValue || ''
+    return acc
+  }, {})
+}
+
+function resolveActionError(error: any, fallback: string) {
+  const backendMessage = String(error?.response?.data?.message || '').trim()
+  if (backendMessage) return backendMessage
+  const rawMessage = String(error?.message || '').trim()
+  if (!rawMessage || /^Request failed with status code/i.test(rawMessage)) {
+    return fallback
+  }
+  return rawMessage
 }
 
 function clearFeedback() {
@@ -82,21 +139,91 @@ const filtered = computed(() =>
 
 const latestRate = computed(() => filtered.value[0] || null)
 
+const latestByIndex = computed<Record<LprIndexCode, LprRateHistoryEntry | null>>(() => ({
+  LPR_1Y: entries.value
+    .filter(entry => entry.indexCode === 'LPR_1Y')
+    .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0] || null,
+  LPR_5Y: entries.value
+    .filter(entry => entry.indexCode === 'LPR_5Y')
+    .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0] || null,
+}))
+
 const activeLabel = computed(() => INDEX_OPTIONS.find(option => option.code === activeIndex.value)?.label || activeIndex.value)
 
+const latestHistoryUpdatedAt = computed(() => {
+  return entries.value.reduce<string | null>((currentLatest, entry) => {
+    const candidate = entry.updatedAt || entry.createdAt || null
+    if (!candidate) return currentLatest
+    if (!currentLatest) return candidate
+    return String(candidate).localeCompare(String(currentLatest)) > 0 ? candidate : currentLatest
+  }, null)
+})
+
+const latestSyncStatus = computed(() => {
+  const rawStatus = String(syncMeta.value.LPR_LAST_SYNC_STATUS || '')
+  if (rawStatus) return SYNC_STATUS_LABELS[rawStatus] || rawStatus
+  return entries.value.length > 0 ? '历史已加载' : '尚未执行'
+})
+const latestSyncTrigger = computed(() => {
+  const rawTrigger = String(syncMeta.value.LPR_LAST_SYNC_TRIGGER || '')
+  if (rawTrigger) return SYNC_TRIGGER_LABELS[rawTrigger] || rawTrigger
+  return entries.value.length > 0 ? '来自当前 LPR 历史' : '未记录触发方式'
+})
+const latestSyncAt = computed(() => formatDateTime(syncMeta.value.LPR_LAST_SYNC_AT || latestHistoryUpdatedAt.value || ''))
+const latestSyncSummary = computed(() => {
+  if (syncMeta.value.LPR_LAST_SYNC_SUMMARY) return syncMeta.value.LPR_LAST_SYNC_SUMMARY
+  if (entries.value.length > 0) {
+    return latestSyncAt.value === '-'
+      ? '尚无同步摘要，当前 LPR 历史已可读取。'
+      : `尚无同步摘要，当前 LPR 历史最近更新于 ${latestSyncAt.value}。`
+  }
+  return '尚未记录同步摘要。'
+})
+const latestSyncError = computed(() => syncMeta.value.LPR_LAST_SYNC_ERROR || '')
+const autoSyncSchedule = computed(() => syncMeta.value.LPR_AUTO_SYNC_SCHEDULE || 'Asia/Shanghai 每月 15 日 08:05 执行一次')
+
 const statCards = computed(() => [
-  { label: '当前利率', value: displayRate(latestRate.value?.rateValue), cls: 'primary' },
-  { label: '最新生效日', value: latestRate.value?.effectiveDate || '-', cls: 'info' },
-  { label: '历史记录数', value: String(filtered.value.length), cls: 'neutral' },
-  { label: '数据源', value: 'Tushare', cls: 'neutral' },
+  {
+    label: '当前 1 年期 LPR',
+    value: displayRate(latestByIndex.value.LPR_1Y?.rateValue),
+    detail: latestByIndex.value.LPR_1Y
+      ? `发布时间 ${formatDate(latestByIndex.value.LPR_1Y?.sourceDate)} · 生效 ${formatDate(latestByIndex.value.LPR_1Y?.effectiveDate)}`
+      : '暂无 1 年期变动节点',
+    cls: 'primary',
+  },
+  {
+    label: '当前 5 年期以上 LPR',
+    value: displayRate(latestByIndex.value.LPR_5Y?.rateValue),
+    detail: latestByIndex.value.LPR_5Y
+      ? `发布时间 ${formatDate(latestByIndex.value.LPR_5Y?.sourceDate)} · 生效 ${formatDate(latestByIndex.value.LPR_5Y?.effectiveDate)}`
+      : '暂无 5 年期以上变动节点',
+    cls: 'info',
+  },
+  {
+    label: '最近同步结果',
+    value: latestSyncStatus.value,
+    detail: `${latestSyncTrigger.value} · ${latestSyncAt.value}`,
+    cls: syncMeta.value.LPR_LAST_SYNC_STATUS === 'FAILED' ? 'danger' : 'neutral',
+  },
+  {
+    label: '自动同步计划',
+    value: '每月 15 日',
+    detail: autoSyncSchedule.value,
+    cls: 'neutral',
+  },
 ])
 
 async function loadAll() {
   loading.value = true
   try {
-    entries.value = await platformLprApi.list()
+    const [history, syncConfigRows] = await Promise.all([
+      platformLprApi.list(),
+      platformSystemConfigApi.list([...SYNC_META_KEYS]).catch(() => []),
+    ])
+    entries.value = history
+    syncMeta.value = buildSyncMetaMap(syncConfigRows as Array<{ configKey: string; configValue: string }>)
   } catch (error: any) {
-    actionError.value = error?.response?.data?.message || error.message || '加载 LPR 历史失败'
+    actionError.value = resolveActionError(error, '加载 LPR 历史失败，请检查平台后端日志或数据库连接。')
   } finally {
     loading.value = false
   }
@@ -121,7 +248,7 @@ async function saveToken() {
     tokenInput.value = ''
     await loadTokenConfig()
   } catch (error: any) {
-    tokenMsg.value = error?.response?.data?.message || error.message || '保存失败'
+    tokenMsg.value = resolveActionError(error, '保存 Token 失败，请稍后重试。')
   } finally {
     tokenSaving.value = false
   }
@@ -135,7 +262,7 @@ async function handleSync() {
     actionResult.value = summarizeSyncResult('同步完成', result)
     await loadAll()
   } catch (error: any) {
-    actionError.value = error?.response?.data?.message || error.message || '同步失败'
+    actionError.value = resolveActionError(error, '同步失败，请检查 Tushare Token、数据库连接和后端日志。')
   } finally {
     syncing.value = false
   }
@@ -150,7 +277,7 @@ async function handleRebuild() {
     actionResult.value = `${summarizeSyncResult('重建完成', result)} 已清空专表 ${result.cleared.deletedHistory} 条，旧通用 LPR 行 ${result.cleared.deletedLegacy} 条。`
     await loadAll()
   } catch (error: any) {
-    actionError.value = error?.response?.data?.message || error.message || '重建失败'
+    actionError.value = resolveActionError(error, '重建失败，请检查后端同步日志后再重试。')
   } finally {
     rebuilding.value = false
   }
@@ -165,7 +292,7 @@ async function handleClear() {
     actionResult.value = `清空完成：专表删除 ${result.deletedHistory} 条，旧通用 LPR 行删除 ${result.deletedLegacy} 条。`
     entries.value = []
   } catch (error: any) {
-    actionError.value = error?.response?.data?.message || error.message || '清空失败'
+    actionError.value = resolveActionError(error, '清空失败，请稍后重试或检查后端日志。')
   } finally {
     clearing.value = false
   }
@@ -219,10 +346,34 @@ onMounted(() => {
       <button class="btn-dismiss" @click="actionError = ''">✕</button>
     </div>
 
+    <section class="ri-readonly-panel">
+      <div class="ri-section-head">
+        <h3>同步状态</h3>
+        <p>用于核验最近一次手动/自动同步结果，以及当前月度计划是否已生效。</p>
+      </div>
+      <div class="ri-readonly-grid">
+        <article class="ri-readonly-item">
+          <span class="ri-readonly-key">最近一次结果</span>
+          <strong class="ri-readonly-value">{{ latestSyncStatus }}</strong>
+          <p class="ri-readonly-copy">{{ latestSyncSummary }}</p>
+        </article>
+        <article class="ri-readonly-item">
+          <span class="ri-readonly-key">最近一次失败信息</span>
+          <strong class="ri-readonly-value">{{ latestSyncError ? '需排查' : '无' }}</strong>
+          <p class="ri-readonly-copy">{{ latestSyncError || '最近一次同步未记录失败信息。' }}</p>
+        </article>
+        <article class="ri-readonly-item">
+          <span class="ri-readonly-key">调度计划</span>
+          <strong class="ri-readonly-value">每月 15 日执行</strong>
+          <p class="ri-readonly-copy">{{ autoSyncSchedule }}</p>
+        </article>
+      </div>
+    </section>
+
     <section class="ri-governance dynamic">
       <div class="ri-governance-kicker">唯一数据源</div>
       <h2 class="ri-governance-title">LPR 已彻底脱离旧通用利率接口。</h2>
-      <p class="ri-governance-copy">当前页面只管理 LPR 新专表。平台计算、只读台账和利息引擎都从同一份有效历史读取，不再存在前端 fallback 或多套主数据。</p>
+      <p class="ri-governance-copy">当前页面只管理 LPR 新专表。平台计算、只读台账和利息引擎都从同一份有效历史读取，并记录最近一次同步状态与调度计划，避免手动/自动口径混淆。</p>
     </section>
 
     <div class="ri-add-form">
@@ -270,17 +421,20 @@ onMounted(() => {
       <div v-for="(card, idx) in statCards" :key="idx" class="ri-stat-card" :class="card.cls">
         <span class="stat-label">{{ card.label }}</span>
         <span class="stat-value">{{ card.value }}</span>
+        <span class="stat-detail">{{ card.detail }}</span>
       </div>
     </div>
 
     <div class="ri-table-wrap">
       <div v-if="loading" class="ri-loading">载入中…</div>
-      <div v-else-if="filtered.length === 0" class="ri-empty">暂无 {{ activeLabel }} 历史记录</div>
+      <div v-else-if="filtered.length === 0" class="ri-empty">暂无 {{ activeLabel }} 历史记录，请先执行同步或检查最近同步日志。</div>
       <table v-else class="ri-table">
         <thead>
           <tr>
+            <th>发布时间</th>
             <th>生效日期</th>
             <th>利率</th>
+            <th>最近更新</th>
             <th>原始日期</th>
             <th>来源</th>
             <th>ID</th>
@@ -288,8 +442,10 @@ onMounted(() => {
         </thead>
         <tbody>
           <tr v-for="entry in filtered" :key="entry.id" :class="{ latest: entry.id === latestRate?.id }">
+            <td>{{ formatDate(entry.sourceDate) }}</td>
             <td>{{ entry.effectiveDate }}</td>
             <td class="rate-cell">{{ displayRate(entry.rateValue) }}</td>
+            <td>{{ formatDateTime(entry.updatedAt || entry.createdAt) }}</td>
             <td>{{ entry.sourceDate }}</td>
             <td>{{ entry.sourceLabel }}</td>
             <td class="id-cell">{{ entry.id }}</td>
@@ -315,6 +471,7 @@ onMounted(() => {
     <div class="ri-note">
       <p>规则 1：数据库统一存储年利率小数，页面统一按百分比展示。</p>
       <p>规则 2：重建与清空会连带删除旧通用表中的 LPR 行，系统内部只保留一套 LPR 真值。</p>
+      <p>规则 3：自动同步计划固定为每月 15 日执行一次；若服务器在计划时点后恢复，也会在当月补跑一次，避免整月缺失。</p>
     </div>
   </div>
 </template>
@@ -666,8 +823,20 @@ onMounted(() => {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-detail {
+  display: block;
+  margin-top: 8px;
+  color: var(--ri-muted);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
 .ri-stat-card.primary .stat-value {
   color: var(--ri-primary-strong);
+}
+
+.ri-stat-card.danger .stat-value {
+  color: var(--ri-danger-text);
 }
 
 .ri-form-row {
@@ -724,6 +893,13 @@ onMounted(() => {
   font-size: 1rem;
   font-weight: 800;
   color: var(--ri-text);
+}
+
+.ri-readonly-copy {
+  margin: 8px 0 0;
+  color: var(--ri-muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
 }
 
 .ri-table-wrap {

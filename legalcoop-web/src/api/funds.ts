@@ -91,6 +91,10 @@ export interface CalcRunLine {
 export interface RateIndexEntry {
   id: string; indexCode: string; effectiveDate: string
   rateValue: number; sourceLabel: string | null
+  source?: string | null
+  sourceDate?: string | null
+  createdAt?: string | null
+  updatedAt?: string | null
 }
 
 export type LprIndexCode = 'LPR_1Y' | 'LPR_5Y'
@@ -322,6 +326,10 @@ export const fundApi = {
       effectiveDate: item.effectiveDate,
       rateValue: Number(item.rateValue || 0),
       sourceLabel: item.sourceLabel || item.source || 'Tushare',
+      source: item.source || null,
+      sourceDate: item.sourceDate || null,
+      createdAt: item.createdAt || null,
+      updatedAt: item.updatedAt || null,
     })) as RateIndexEntry[]
   },
 

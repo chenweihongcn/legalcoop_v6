@@ -1,0 +1,27 @@
+﻿node : [phase2-nonlit-ui] start
+所在位置 行:1 字符: 646
++ ... -api-node'; node .\smoke_phase2_nonlit_ui_create.mjs PHASE3B_LIT_STAG ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([phase2-nonlit-ui] start:String)  
+   [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[phase2-nonlit-ui] try test.test
+[phase2-nonlit-ui] auth login test.test
+[phase2-nonlit-ui] run CIVIL_SECOND_INSTANCE
+[phase2-nonlit-ui] browser msedge
+[phase2-nonlit-ui] FAIL create page entry not ready after dashboard new-case cl
+ick: locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: /纭畾寤烘。閫氶亾/ }).first() to be v
+isible[22m
+; state={"href":"http://127.0.0.1:5173/app/personal-dashboard","title":"寰嬭胺 Leg
+alCoop","bodyTextPreview":"鈿朶n寰嬭胺\n| test\n鈿?蹇嵎宸ヤ綔\n鈻綷n馃敂\nt\ntest\n(鍥㈤槦璐熻矗浜?\
+n鈻綷n馃彔\n鎴戠殑宸ヤ綔鍙癨n馃搳\n鏅鸿兘鎬昏\n馃梻锔廫n鎴戠殑妗堜欢\n馃懃\n鍥㈤槦妗堜欢\n馃\n瀹㈡埛绠＄悊\n馃懁\n鍊哄姟浜虹鐞哱n
+鈿栵笍\n娉曢櫌涓庢硶瀹榎n馃彟\n璐骇鍙拌处\n馃摉\n瀛楀吀浣撶郴\n馃捁\nLPR鍒╃巼\n馃攧\n浠诲姟瀹℃壒娴乗nv0.1.0-M1R3\n鏅氫笂
+濂斤紝test\n\n鍏堢湅绱ф€ヤ簨椤癸紝鍐嶅鐞嗗緟鍔烇紝鍐嶈繘鍏ユ浠舵槑缁嗐€俓n\n鍒锋柊宸ヤ綔鍙癨n鏂板缓妗堜欢\n鍥㈤槦鎬昏\ntimeout
+ of 15000ms exceeded\n鉁昞n\n浠婃棩寰呭姙\n\n0\n\n鐐瑰嚮鏌ョ湅浠婂ぉ鍒版湡涓庡緟鍔炰簨椤筡n\n鏈懆涓存湡\n\n0\n\
+n鐐瑰嚮鏌ョ湅杩戜竴鍛ㄥ唴寰呭鐞嗕换鍔n\n宸查€炬湡\n\n0\n\n鐐瑰嚮瀹氫綅鎵€鏈夐€炬湡浜嬮」\n\n寰呭鎵筡n\n0\n\n鐐瑰嚮鍒囧埌瀹℃
+壒鐩稿叧浠诲姟\n\n閫€鍥炶ˉ姝n\n0\n\n鐐瑰嚮鏌ョ湅闇€瑕佽ˉ姝ｇ殑浜嬮」\n\n鎴戠殑鎻愪氦\n\n0\n\n鐐瑰嚮鏌ョ湅寰呭銆佸凡閫氳繃鍜屽
+凡椹冲洖璁板綍\n\n馃搵 宸ヤ綔姒傝\n馃搶 鍏ㄩ儴浠诲姟\n馃摛 鎴戠殑鎻愪氦\n馃搳 鎴戠殑鏁版嵁\n鎴戠殑寰呭姙\n鏌ョ湅鍏ㄩ儴\n鏆傛棤浠诲姟\n
+鏈€杩戞浠禱n鏌ョ湅鍏ㄩ儴\n鏆傛棤妗堜欢\n馃摤 璺熻繘浜嬮」\n鏆傛棤璺熻繘\n馃搮 鏃ョ▼瀹夋帓\n鏈懆 0\n杩戜袱鍛ㄦ棤鏃ョ▼"}

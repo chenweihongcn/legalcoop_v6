@@ -45,16 +45,20 @@ const claimForm = ref({ category: 'PRINCIPAL', label: '', amount: '', rateBasis:
 const eventForm = ref({ eventType: 'TITLE_EFFECTIVE', eventDate: '', amount: '', description: '' })
 const paymentForm = ref({ sourceTxnId: '', effectiveDate: '', totalAmount: '', note: '' })
 const calcForm = ref({ calcDate: new Date().toISOString().substring(0, 10), ruleSetId: '' })
-const delayRule = ref<DelayInterestRule>({
-  rule_version: 'CN_EXEC_DELAY_V1',
-  daily_rate: 0.000175,
-  payment_allocation_mode: 'FIFO',
-  calc_rounding_mode: 'HALF_UP_2',
-  lock_after_confirm: false,
-  legal_relation_type: 'OTHER',
-  rate_cap_mode: 'NONE',
-  rate_cap_value: null
-})
+function createDefaultDelayRule(): DelayInterestRule {
+  return {
+    rule_version: 'CN_EXEC_DELAY_V1',
+    daily_rate: 0.000175,
+    payment_allocation_mode: 'FIFO',
+    calc_rounding_mode: 'HALF_UP_2',
+    lock_after_confirm: false,
+    legal_relation_type: 'OTHER',
+    rate_cap_mode: 'NONE',
+    rate_cap_value: null,
+  }
+}
+
+const delayRule = ref<DelayInterestRule>(createDefaultDelayRule())
 const delayDebts = ref<DelayDebtItem[]>([])
 const delayPayments = ref<DelayPaymentEvent[]>([])
 const delayRuns = ref<DelayCalcRun[]>([])
@@ -190,8 +194,78 @@ const allocTypeLabels: Record<string, string> = Object.fromEntries(allocTypes.ma
 
 const statusLabels: Record<string, string> = { PENDING: '⏳ 待确认', PENDING_CONFIRM: '🟡 待入账确认', CONFIRMED: '✅ 已确认', VOIDED: '❌ 已作废', DRAFT: '📝 草案', APPROVED: '✅ 已批准', EXECUTED: '💸 已执行', RECEIVED: '📥 已到账' }
 const statusColors: Record<string, string> = { PENDING: '#ff9500', PENDING_CONFIRM: '#ff9500', CONFIRMED: '#34c759', VOIDED: '#8e8e93', DRAFT: '#8e8e93', APPROVED: '#007aff', EXECUTED: '#5856d6', RECEIVED: '#34c759' }
+const advancedFundFeaturesLoaded = ref(false)
+const advancedFundFeaturesLoading = ref(false)
 
 const fmt = (n: number | undefined | null) => n != null ? `¥${Number(n).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}` : '¥0.00'
+
+function shouldIgnoreOptionalFundFeatureError(error: unknown): boolean {
+  const info = extractApiError(error)
+  return info.status === 404 && info.message === '案件不存在'
+}
+
+async function loadOptionalFundFeature<T>(loader: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await loader()
+  } catch (error) {
+    if (shouldIgnoreOptionalFundFeatureError(error)) return fallback
+    throw error
+  }
+}
+
+function shouldLoadAdvancedFundFeatures(view: FundView = activeView.value): boolean {
+  return ['claims', 'calcRuns', 'delayInterest', 'calculator'].includes(view)
+}
+
+function resetAdvancedFundFeatures() {
+  advancedFundFeaturesLoaded.value = false
+  claimItems.value = []
+  calcRuns.value = []
+  calcRunLines.value = []
+  selectedRunId.value = ''
+  delayRule.value = createDefaultDelayRule()
+  delayDebts.value = []
+  delayPayments.value = []
+  delayRuns.value = []
+  delayLines.value = []
+  selectedDelayRunId.value = ''
+  selectedDelayDebtId.value = ''
+  delayDueNodeMap.value = {}
+  delayExplanation.value = ''
+  exportExplanationText.value = ''
+}
+
+async function loadAdvancedFundFeatures(options: { force?: boolean; withBusyState?: boolean } = {}) {
+  const { force = false, withBusyState = true } = options
+  if ((advancedFundFeaturesLoaded.value || advancedFundFeaturesLoading.value) && !force) return
+
+  if (withBusyState) advancedFundFeaturesLoading.value = true
+  try {
+    const [ci, cr, dr, dd, dp, dcr] = await Promise.all([
+      loadOptionalFundFeature(() => fundApi.listClaimItems(props.caseId), [] as ClaimItem[]),
+      loadOptionalFundFeature(() => fundApi.listCalcRuns(props.caseId), [] as CalcRun[]),
+      loadOptionalFundFeature(() => fundApi.getDelayRule(props.caseId), null as DelayInterestRule | null),
+      loadOptionalFundFeature(() => fundApi.listDelayDebts(props.caseId), [] as DelayDebtItem[]),
+      loadOptionalFundFeature(() => fundApi.listDelayPayments(props.caseId), [] as DelayPaymentEvent[]),
+      loadOptionalFundFeature(() => fundApi.listDelayCalcRuns(props.caseId), [] as DelayCalcRun[]),
+    ])
+
+    claimItems.value = ci
+    calcRuns.value = cr
+    delayRule.value = dr || createDefaultDelayRule()
+    delayDebts.value = dd
+    if (!selectedDelayDebtId.value && dd.length && dd[0]) selectedDelayDebtId.value = String(dd[0].id || '')
+    delayPayments.value = dp
+    delayRuns.value = dcr
+    await loadAllDueNodes()
+    advancedFundFeaturesLoaded.value = true
+  } catch (e: unknown) {
+    const info = extractApiError(e)
+    error.value = info.message
+  } finally {
+    if (withBusyState) advancedFundFeaturesLoading.value = false
+  }
+}
 
 // ── 计算属性 ──
 const executionTotalAmount = computed(() => (summary.value as any)?.executionTotalAmount ?? (summary.value as any)?.principalAmount ?? 0)
@@ -231,7 +305,9 @@ const resultSnapshotCards = computed(() => [
     label: '当前动态标的',
     value: fmt(executionTotalAmount.value),
     tone: 'primary',
-    note: claimItems.value.length ? `含 ${claimItems.value.length} 条标的构成` : '等待补充标的构成',
+    note: advancedFundFeaturesLoaded.value
+      ? (claimItems.value.length ? `含 ${claimItems.value.length} 条标的构成` : '等待补充标的构成')
+      : '展开标的构成后加载明细',
   },
   {
     key: 'received',
@@ -250,9 +326,13 @@ const resultSnapshotCards = computed(() => [
   {
     key: 'calc',
     label: '最近计算快照',
-    value: latestCalcRun.value ? fmt(latestCalcRun.value.grandTotal) : '未生成',
+    value: advancedFundFeaturesLoaded.value
+      ? (latestCalcRun.value ? fmt(latestCalcRun.value.grandTotal) : '未生成')
+      : '待加载',
     tone: 'warn',
-    note: latestCalcRun.value ? `${latestCalcRun.value.calcDate} · ${latestCalcRun.value.status === 'CONFIRMED' ? '已确认' : '预览中'}` : '工具结果未自动覆盖摘要',
+    note: advancedFundFeaturesLoaded.value
+      ? (latestCalcRun.value ? `${latestCalcRun.value.calcDate} · ${latestCalcRun.value.status === 'CONFIRMED' ? '已确认' : '预览中'}` : '工具结果未自动覆盖摘要')
+      : '进入历史计算或迟延利息后加载',
   },
 ])
 const managementPanels = computed(() => [
@@ -363,25 +443,20 @@ const flowData = computed(() => {
 async function fetchAll() {
   loading.value = true; error.value = ''
   try {
-    const [s, t, a, ci, rs, ev, pa, cr, dr, dd, dp, dcr] = await Promise.all([
-      fundApi.summary(props.caseId), fundApi.listTransactions(props.caseId), fundApi.listAllocations(props.caseId),
-      fundApi.listClaimItems(props.caseId), fundApi.listRuleSets(props.caseId),
-      fundApi.listInterestEvents(props.caseId), fundApi.listPaymentApplications(props.caseId),
-      fundApi.listCalcRuns(props.caseId),
-      fundApi.getDelayRule(props.caseId),
-      fundApi.listDelayDebts(props.caseId),
-      fundApi.listDelayPayments(props.caseId),
-      fundApi.listDelayCalcRuns(props.caseId)
+    resetAdvancedFundFeatures()
+    const [s, t, a, rs, ev, pa] = await Promise.all([
+      fundApi.summary(props.caseId),
+      fundApi.listTransactions(props.caseId),
+      fundApi.listAllocations(props.caseId),
+      loadOptionalFundFeature(() => fundApi.listRuleSets(props.caseId), [] as InterestRuleSet[]),
+      loadOptionalFundFeature(() => fundApi.listInterestEvents(props.caseId), [] as InterestEvent[]),
+      loadOptionalFundFeature(() => fundApi.listPaymentApplications(props.caseId), [] as PaymentApplication[]),
     ])
     summary.value = s; transactions.value = t; allocations.value = a
-    claimItems.value = ci; ruleSets.value = rs; interestEvents.value = ev
-    paymentApps.value = pa; calcRuns.value = cr
-    delayRule.value = dr || delayRule.value
-    delayDebts.value = dd
-    if (!selectedDelayDebtId.value && dd.length && dd[0]) selectedDelayDebtId.value = String(dd[0].id || '')
-    delayPayments.value = dp
-    delayRuns.value = dcr
-    await loadAllDueNodes()
+    ruleSets.value = rs; interestEvents.value = ev; paymentApps.value = pa
+    if (shouldLoadAdvancedFundFeatures()) {
+      await loadAdvancedFundFeatures({ force: true, withBusyState: false })
+    }
   } catch (e: unknown) { const info = extractApiError(e); error.value = info.message }
   finally { loading.value = false }
 }
@@ -715,6 +790,9 @@ watch(() => [props.initialProceedingId, props.initialProceedingTitle], () => {
   syncEmbeddedCalculatorTarget()
 }, { immediate: true })
 watch(activeView, (view) => {
+  if (shouldLoadAdvancedFundFeatures(view)) {
+    void loadAdvancedFundFeatures()
+  }
   syncViewQuery(view)
 })
 onMounted(fetchAll)

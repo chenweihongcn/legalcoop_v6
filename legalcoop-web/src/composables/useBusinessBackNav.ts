@@ -56,16 +56,16 @@ const HISTORY_UNSAFE_SOURCE_NAMES = new Set([
 ])
 
 const LEGACY_FROM_TARGETS: Record<string, { label: string; to: RouteLocationRaw }> = {
-  'case-list': { label: '返回全部案件', to: buildCaseListLocation('all', 'team') },
-  'cases': { label: '返回全部案件', to: buildCaseListLocation('all', 'team') },
-  'my-cases': { label: '返回我的案件', to: buildCaseListLocation('all', 'mine') },
+  'case-list': { label: '返回案件中心', to: { name: 'cases' } },
+  'cases': { label: '返回案件中心', to: { name: 'cases' } },
+  'my-cases': { label: '返回案件中心', to: { name: 'cases' } },
   'personal-dashboard': { label: '返回我的工作台', to: { name: 'personal-dashboard' } },
-  'dashboard': { label: '返回智能总览', to: { name: 'dashboard' } },
+  'dashboard': { label: '返回案件中心', to: { name: 'cases' } },
   'archive-list': { label: '返回文档归档库', to: { name: 'archives' } },
   'my-submissions': { label: '返回我的提交', to: { name: 'personal-dashboard', query: { tab: 'submissions' } } },
-  'create': { label: '返回我的案件', to: buildCaseListLocation('all', 'mine') },
-  'create-wizard': { label: '返回我的案件', to: buildCaseListLocation('all', 'mine') },
-  'direct': { label: '返回全部案件', to: buildCaseListLocation('all', 'team') },
+  'create': { label: '返回案件中心', to: { name: 'cases' } },
+  'create-wizard': { label: '返回案件中心', to: { name: 'cases' } },
+  'direct': { label: '返回案件中心', to: { name: 'cases' } },
 }
 
 function firstQueryValue(value: unknown): string {
@@ -128,7 +128,7 @@ function resolveRouteLabel(route: RouteLike, router: Router): string {
     'asset-detail': '财产详情',
     'subjects': '主体管理',
     'subject-profile': '主体画像',
-    'dashboard': '智能总览',
+    'dashboard': '案件中心',
     'case-create': '新建案件',
     'case-edit': '编辑案件',
     'CaseInterestCalc': '利息计算引擎',
@@ -308,7 +308,7 @@ function fallbackTarget(route: RouteLike): BusinessBackTarget {
   }
 
   if (name === 'case-create') {
-    return { kind: 'route', label: '返回我的案件', to: buildCaseListLocation('all', 'mine') }
+    return { kind: 'route', label: '返回案件中心', to: { name: 'cases' } }
   }
 
   if (name === 'case-edit') {
@@ -319,10 +319,10 @@ function fallbackTarget(route: RouteLike): BusinessBackTarget {
         to: { name: 'case-detail-tabs', params: { caseId }, query: { tab: 'workbench', workspace: 'workbench' } },
       }
     }
-    return { kind: 'route', label: '返回全部案件', to: buildCaseListLocation('all', 'team') }
+    return { kind: 'route', label: '返回案件中心', to: { name: 'cases' } }
   }
 
-  return { kind: 'route', label: '返回全部案件', to: buildCaseListLocation('all', 'team') }
+  return { kind: 'route', label: '返回案件中心', to: { name: 'cases' } }
 }
 
 export function resolveBusinessBackTarget(route: RouteLocationNormalizedLoaded, router: Router): BusinessBackTarget {

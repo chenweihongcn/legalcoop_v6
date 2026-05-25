@@ -9,11 +9,29 @@ import { fundApi, type RateIndexEntry } from '../api/funds'
 import { LPR_INDEX_LABELS } from '../types/interest-calc'
 
 const loading = ref(false)
+const loadError = ref('')
 const entries = ref<RateIndexEntry[]>([])
 const activeIndex = ref<'LPR_1Y' | 'LPR_5Y'>('LPR_1Y')
 
 function displayRate(rateValue?: number | null) {
   return typeof rateValue === 'number' ? `${(rateValue * 100).toFixed(2)}%` : '-'
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return '-'
+  return String(value).slice(0, 10)
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return '-'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value).replace('T', ' ').slice(0, 16)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${year}-${month}-${day} ${hour}:${minute}`
 }
 
 const filtered = computed(() =>
@@ -24,15 +42,58 @@ const filtered = computed(() =>
 
 const latestRate = computed(() => (filtered.value.length > 0 ? filtered.value[0] : null))
 
+const latestByIndex = computed<Record<'LPR_1Y' | 'LPR_5Y', RateIndexEntry | null>>(() => ({
+  LPR_1Y: entries.value
+    .filter(entry => entry.indexCode === 'LPR_1Y')
+    .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0] || null,
+  LPR_5Y: entries.value
+    .filter(entry => entry.indexCode === 'LPR_5Y')
+    .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0] || null,
+}))
+
+const latestSyncTime = computed(() => {
+  return entries.value.reduce<string | null>((currentLatest, entry) => {
+    const candidate = entry.updatedAt || entry.createdAt || null
+    if (!candidate) return currentLatest
+    if (!currentLatest) return candidate
+    return String(candidate).localeCompare(String(currentLatest)) > 0 ? candidate : currentLatest
+  }, null)
+})
+
 const statCards = computed(() => [
-  { label: '当前值', value: displayRate(latestRate.value?.rateValue), cls: 'primary' },
-  { label: '最新生效日', value: latestRate.value?.effectiveDate || '-', cls: 'info' },
-  { label: '历史记录数', value: String(filtered.value.length), cls: 'neutral' },
-  { label: '维护口径', value: LPR_INDEX_LABELS[activeIndex.value], cls: 'neutral' },
+  {
+    label: '当前 1 年期 LPR',
+    value: displayRate(latestByIndex.value.LPR_1Y?.rateValue),
+    detail: latestByIndex.value.LPR_1Y
+      ? `发布时间 ${formatDate(latestByIndex.value.LPR_1Y?.sourceDate)} · 生效 ${formatDate(latestByIndex.value.LPR_1Y?.effectiveDate)}`
+      : '暂无已发布数据',
+    cls: 'primary',
+  },
+  {
+    label: '当前 5 年期以上 LPR',
+    value: displayRate(latestByIndex.value.LPR_5Y?.rateValue),
+    detail: latestByIndex.value.LPR_5Y
+      ? `发布时间 ${formatDate(latestByIndex.value.LPR_5Y?.sourceDate)} · 生效 ${formatDate(latestByIndex.value.LPR_5Y?.effectiveDate)}`
+      : '暂无已发布数据',
+    cls: 'info',
+  },
+  {
+    label: '最近同步/更新时间',
+    value: formatDateTime(latestSyncTime.value),
+    detail: latestSyncTime.value ? '取平台 LPR 历史最新更新时间' : '尚未生成同步记录',
+    cls: 'neutral',
+  },
+  {
+    label: '当前查看口径',
+    value: LPR_INDEX_LABELS[activeIndex.value],
+    detail: `历史记录 ${filtered.value.length} 条`,
+    cls: 'neutral',
+  },
 ])
 
 onMounted(async () => {
   loading.value = true
+  loadError.value = ''
   try {
     const [r1, r5] = await Promise.all([
       fundApi.listLprRates('LPR_1Y').catch(() => []),
@@ -41,6 +102,7 @@ onMounted(async () => {
     entries.value = [...r1, ...r5]
   } catch (e) {
     console.error('Load LPR error', e)
+    loadError.value = 'LPR 数据暂时加载失败，请稍后重试或联系平台管理员检查同步日志。'
   } finally {
     loading.value = false
   }
@@ -60,6 +122,7 @@ onMounted(async () => {
         <div v-for="(card, idx) in statCards" :key="idx" class="lpr-stat-card" :class="card.cls">
           <span class="stat-label">{{ card.label }}</span>
           <span class="stat-value">{{ card.value }}</span>
+          <span class="stat-detail">{{ card.detail }}</span>
         </div>
       </div>
     </header>
@@ -93,11 +156,18 @@ onMounted(async () => {
       </aside>
 
       <main class="lpr-content">
+        <div v-if="loadError" class="lpr-alert">
+          {{ loadError }}
+        </div>
+
         <section class="lpr-add-form">
           <div class="form-head">
             <h3>只读查看</h3>
-            <span class="form-hint">本页面仅展示 LPR 历史记录，不提供新增/删除操作</span>
+            <span class="form-hint">本页面仅展示平台发布后的公共 LPR 数据，不提供租户侧修改操作</span>
           </div>
+          <p class="form-summary">
+            当前页面按 1 年期与 5 年期以上分别展示最新利率、对应发布时间/生效时间，以及平台最近一次同步或更新时点。
+          </p>
         </section>
 
         <section class="lpr-ledger">
@@ -108,19 +178,26 @@ onMounted(async () => {
 
           <div class="lpr-table-wrap">
             <div v-if="loading" class="lpr-loading">载入中…</div>
-            <div v-else-if="filtered.length === 0" class="lpr-empty">暂无{{ LPR_INDEX_LABELS[activeIndex] }}历史记录</div>
+            <div v-else-if="filtered.length === 0" class="lpr-empty">
+              <strong>暂无{{ LPR_INDEX_LABELS[activeIndex] }}数据</strong>
+              <p class="lpr-empty-copy">平台侧尚未同步或发布该口径的 LPR 变动节点，请稍后再查看。</p>
+            </div>
             <table v-else class="lpr-table">
               <thead>
                 <tr>
+                  <th>发布时间</th>
                   <th>生效日期</th>
                   <th>利率</th>
+                  <th>最近更新</th>
                   <th>来源</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="entry in filtered" :key="entry.id" :class="{ latest: entry === latestRate }">
+                  <td>{{ formatDate(entry.sourceDate) }}</td>
                   <td>{{ entry.effectiveDate }}</td>
                   <td class="rate-cell">{{ displayRate(entry.rateValue) }}</td>
+                  <td>{{ formatDateTime(entry.updatedAt || entry.createdAt) }}</td>
                   <td>{{ entry.sourceLabel || '-' }}</td>
                 </tr>
               </tbody>
@@ -129,8 +206,8 @@ onMounted(async () => {
         </section>
 
         <section class="lpr-note">
-          <p>规则 1：LPR 按时间保留所有历史值，计息计算在不同时间段自动引用对应值。</p>
-          <p>规则 2：历史值不得覆盖；如需修正，请新增生效日期更晚的新记录。</p>
+          <p>规则 1：LPR 只保留真实变动节点；若某个月公告值未变化，不会重复制造无意义记录。</p>
+          <p>规则 2：1 年期与 5 年期以上按各自变动轨迹独立维护，页面展示的发布时间也按品种分别判断。</p>
         </section>
       </main>
     </div>
@@ -239,6 +316,14 @@ onMounted(async () => {
   color: var(--lpr-text);
 }
 
+.stat-detail {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--lpr-muted);
+}
+
 .lpr-stat-card.primary .stat-value { color: var(--lpr-primary); }
 .lpr-stat-card.info .stat-value { color: #33435a; }
 .lpr-stat-card.neutral .stat-value { color: #51617a; }
@@ -341,6 +426,16 @@ onMounted(async () => {
 
 .lpr-add-form { padding: 18px 22px; }
 
+.lpr-alert {
+  padding: 12px 14px;
+  border-radius: 10px;
+  color: #8b2d2d;
+  background: rgba(255, 237, 237, 0.92);
+  border: 1px solid rgba(199, 92, 92, 0.18);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .form-head {
   display: flex;
   justify-content: space-between;
@@ -363,6 +458,13 @@ onMounted(async () => {
   border-radius: 999px;
   padding: 3px 8px;
   font-weight: 700;
+}
+
+.form-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--lpr-muted);
 }
 
 .lpr-form-row {
@@ -447,6 +549,17 @@ onMounted(async () => {
   padding: 36px;
   color: var(--lpr-dim);
   font-size: 13px;
+}
+
+.lpr-empty strong {
+  display: block;
+  color: var(--lpr-text);
+  font-size: 15px;
+}
+
+.lpr-empty-copy {
+  margin: 8px 0 0;
+  line-height: 1.7;
 }
 
 .lpr-table {

@@ -80,10 +80,10 @@ export function resolveBusinessStageCodeForDetail(source?: BusinessStageSource |
   if (mainStatusCode) return mainStatusCode
 
   const lifecycleStatus = String(source?.lifecycleStatus || '').trim().toUpperCase()
-  if (lifecycleStatus === 'INTAKE_REVIEWING' || lifecycleStatus === 'PENDING_SIGN_OR_ACCEPT') {
+  if (lifecycleStatus === 'STARTING' || lifecycleStatus === 'INTAKE_REVIEWING' || lifecycleStatus === 'PENDING_SIGN_OR_ACCEPT') {
     return 'PRE_PROCEDURE_NOT_STARTED'
   }
-  if (lifecycleStatus === 'CLOSURE_PENDING_ARCHIVE' || lifecycleStatus === 'ARCHIVED') {
+  if (lifecycleStatus === 'COMPLETED' || lifecycleStatus === 'HANDLING_TERMINATED' || lifecycleStatus === 'CLOSURE_PENDING_ARCHIVE' || lifecycleStatus === 'ARCHIVED') {
     return 'POST_TERMINATED_EXECUTION'
   }
   return 'FIRST_ENFORCEMENT'

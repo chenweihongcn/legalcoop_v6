@@ -1,0 +1,41 @@
+{
+  "tenant": {
+    "tenantId": "T-QYCLXB",
+    "tenantSlug": "test"
+  },
+  "users": {
+    "admin": {
+      "loginName": "admin",
+      "roleCode": "TEAM_ADMIN"
+    },
+    "lead": {
+      "loginName": "panxueliang",
+      "roleCode": "TENANT_TEAM_LEAD"
+    }
+  },
+  "adminCaseDetail": {
+    "status": 200,
+    "code": "OK",
+    "message": null
+  },
+  "adminPlatformTenants": {
+    "status": 401,
+    "code": "UNAUTHORIZED",
+    "message": "Platform token required"
+  },
+  "leadRolesFull": {
+    "status": 403,
+    "code": "TENANT_ACCESS_DENIED",
+    "message": "权限不足: 需要 role.manage"
+  },
+  "leadDataBoundaries": {
+    "status": 403,
+    "code": "TENANT_ACCESS_DENIED",
+    "message": "权限不足: 需要 role.manage"
+  },
+  "leadAuditTrail": {
+    "status": 403,
+    "code": "TENANT_ACCESS_DENIED",
+    "message": "权限不足: 需要 audit.view"
+  }
+}

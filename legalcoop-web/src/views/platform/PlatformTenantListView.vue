@@ -271,7 +271,7 @@ onMounted(fetchTenants)
       <table class="tenant-table">
         <thead>
           <tr>
-            <th>租户 ID</th><th>名称</th><th>状态</th><th>案件数</th><th>创建时间</th><th>操作</th>
+            <th>租户 ID</th><th>名称</th><th>状态</th><th>案件总数</th><th>创建时间</th><th>操作</th>
           </tr>
         </thead>
         <tbody>

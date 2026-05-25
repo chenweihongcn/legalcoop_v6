@@ -10,7 +10,7 @@ function goWorkbench() {
 <template>
   <section class="overview-tab-placeholder">
     <header class="placeholder-header">
-      <h3>案件总监</h3>
+      <h3>案件中心概览</h3>
       <span>项目ID：{{ props.caseId }}</span>
     </header>
 

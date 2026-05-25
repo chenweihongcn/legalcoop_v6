@@ -1,0 +1,66 @@
+
+> legalcoop-web@0.0.0 smoke:case:create:config-step
+> node scripts/playwright-create-config-step-regression-smoke.mjs
+
+{
+  "loginMode": "api-login-and-localStorage-injection",
+  "browserMode": "msedge",
+  "auth": {
+    "loginName": "test",
+    "tenantSlug": "test",
+    "status": 200
+  },
+  "paths": {
+    "path1": {
+      "stayedOnCreatePage": true,
+      "modifyChannelVisible": true,
+      "stageStillHighlighted": true,
+      "unlockDialogNotShown": true,
+      "backButtonVisible": true,
+      "backButtonExitedFlow": true,
+      "backButtonExitUrl": "http://127.0.0.1:5173/app/cases?view=all&scope=mine&__backSkipCapture=1"
+    },
+    "path2": {
+      "autoEnteredWorkspace": true,
+      "currentProcedureNodeBeforeUnlock": "LITIGATION_ACTIVE",
+      "stageStillHighlightedAfterBack": true,
+      "currentProcedureNodeRetained": true,
+      "litigationCardStillSelected": true
+    },
+    "path3": {
+      "currentProcedureNodeCleared": true,
+      "currentTrackCodeCleared": true,
+      "executionProcedureStatusCleared": true,
+      "baseStatusCleared": true,
+      "agencyStageCleared": true,
+      "processEntryStageCleared": true,
+      "litigationDisabled": true,
+      "litigationNotSelected": true
+    },
+    "path4": {
+      "selectedMatterTitle": "鍒濇娉曞緥鍜ㄨ",
+      "matterPresentBeforeChange": true,
+      "agencyMatterCleared": true,
+      "mainItemCodesCleared": true,
+      "mainItemCodeCleared": true,
+      "subItemCodesCleared": true,
+      "currentProcedureNodeCleared": true,
+      "step3Disappeared": true,
+      "backOnStageStep2": true
+    },
+    "path5": {
+      "autoEnteredWorkspace": true,
+      "noConfigNextButton": true,
+      "modifyChannelHiddenInWorkspace": true,
+      "backButtonStillVisible": true
+    }
+  },
+  "issues": {
+    "consoleErrors": [],
+    "vueWarnings": [],
+    "pageErrors": [],
+    "apiErrors": []
+  }
+}
+
+EXIT=0

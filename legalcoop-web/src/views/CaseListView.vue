@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import * as XLSX from 'xlsx'
+import apiClient from '../api/client'
 import { useAuthStore } from '../stores'
 import { caseApi, type CaseImportTemplateMeta } from '../api/cases'
 import { caseSubjectApi, subjectApi } from '../api/subjects'
@@ -32,6 +33,7 @@ import { getStageLabel } from '../config/caseTypeLabels'
 import type { CaseDetailDTO } from '../types/cases'
 import type { CaseSubjectRelation, SubjectProfile } from '../types/subjects'
 import { extractApiError, resolvePageState, type PageState } from '../composables/useApiError'
+import { useDashboard } from '../composables/useDashboard'
 import { useToast } from '../composables/useToast'
 import '../styles/workbench-ledger.css'
 import WorkbenchActionButton from '../components/case/workbench/WorkbenchActionButton.vue'
@@ -39,12 +41,15 @@ import WorkbenchDashboardStrip from '../components/case/workbench/WorkbenchDashb
 import {
   CASE_LENS_VIEW_OPTIONS,
   type CaseLensView,
+  type CaseScope,
   buildCaseListLocation,
   resolveCaseListBackLabel,
   resolveCaseListState,
   resolveCaseListSubtitle,
+  resolveCaseScopeLabel,
   resolveCaseListTitle,
   resolveCaseLensViewMeta,
+  resolveDefaultCaseScope,
 } from '../utils/case-management-lens'
 
 const router = useRouter()
@@ -58,11 +63,22 @@ const currentScope = computed(() => currentLensState.value.scope)
 const pageTitle = computed(() => resolveCaseListTitle(currentView.value, currentScope.value))
 const backLabel = computed(() => resolveCaseListBackLabel(currentView.value, currentScope.value))
 const pageSubtitle = computed(() => resolveCaseListSubtitle(currentView.value, currentScope.value))
+const {
+  overview,
+  loading: overviewLoading,
+  error: overviewError,
+  loadOverview,
+  fmtAmount: fmtOverviewAmount,
+} = useDashboard()
 
 // ── Data ──
 interface CaseItem {
   id: string; caseNo: string; caseName: string; stageCode: string; status: string
   lifecycleStatus?: string | null
+  handlingStatus?: string | null
+  handlingStatusLabel?: string | null
+  lastActivityAt?: string | null
+  stalledSince?: string | null
   mainStatusCode?: string | null
   processStage?: string | null
   closeType?: string | null
@@ -98,6 +114,67 @@ const error = ref('')
 const pageState = ref<PageState>('loading')
 const exporting = ref(false)
 
+type CenterQuickFilter = 'none' | 'todo' | 'monthNew' | 'highRisk'
+type CenterQuickFilterDisplay = 'all' | 'active' | 'todo' | 'monthNew' | 'highRisk' | 'terminated' | 'archived'
+type QueryQuickFilter = 'all' | 'active' | 'todo' | 'monthNew' | 'highRisk'
+type ScopeTab = {
+  key: string
+  label: string
+  note: string
+  scope: CaseScope
+}
+
+const maxVisibleScope = computed(() => resolveDefaultCaseScope(auth.isBusinessLead, auth.canViewAllBusinessCases))
+const focusFilter = ref<CenterQuickFilter>('none')
+const syncingQuickFilterFromRoute = ref(false)
+const taskLinkedCaseIds = ref<string[]>([])
+const taskLinkedCaseIdSet = computed(() => new Set(taskLinkedCaseIds.value))
+const overviewFallbackCases = ref<CaseItem[]>([])
+const overviewFallbackLoaded = ref(false)
+const overviewFallbackLoading = ref(false)
+const scopeTabs = computed<ScopeTab[]>(() => {
+  const scope = maxVisibleScope.value
+  const items: ScopeTab[] = [
+    {
+      key: scope === 'mine' ? 'mine' : 'all',
+      label: scope === 'mine' ? '我的案件' : '全部案件',
+      note: scope === 'tenant'
+        ? '当前租户权限范围'
+        : scope === 'team'
+          ? '当前团队管理范围'
+          : '当前我可访问的全部案件',
+      scope,
+    },
+  ]
+  if (scope !== 'mine') {
+    items.push({
+      key: 'mine',
+      label: '我的案件',
+      note: '仅看我负责或参与的案件',
+      scope: 'mine',
+    })
+  }
+  return items
+})
+const quickFilterOptions: Array<{ key: CenterQuickFilterDisplay; label: string; note: string }> = [
+  { key: 'all', label: '全部视图', note: '清空快捷筛选' },
+  { key: 'active', label: '办理中', note: '切到办理中的案件' },
+  { key: 'todo', label: '待办案件', note: '关联当前待处理任务' },
+  { key: 'monthNew', label: '本月新增', note: '切到本月新增案件' },
+  { key: 'highRisk', label: '高风险案件', note: '优先关注高风险案件' },
+  { key: 'terminated', label: '终本案件', note: '切到终本管理视图' },
+  { key: 'archived', label: '归档案件', note: '切到归档案件视图' },
+]
+const currentQuickFilterKey = computed<CenterQuickFilterDisplay>(() => {
+  if (currentView.value === 'terminated') return 'terminated'
+  if (currentView.value === 'archived') return 'archived'
+  if (selectedStage.value === 'PROCESSING') return 'active'
+  if (focusFilter.value === 'todo') return 'todo'
+  if (focusFilter.value === 'monthNew') return 'monthNew'
+  if (focusFilter.value === 'highRisk') return 'highRisk'
+  return 'all'
+})
+
 const roleBuckets = [
   { code: '', label: '我的全部案件', hint: '查看我参与的全部案件' },
   { code: 'owner', label: '我主管的案件', hint: '当前由我担任主管律师的案件' },
@@ -106,6 +183,86 @@ const roleBuckets = [
 ]
 const activeRoleFilter = computed(() => currentScope.value === 'mine' ? selectedRole.value : '')
 const currentLensMeta = computed(() => resolveCaseLensViewMeta(currentView.value))
+
+function describeScopeRange(scope: CaseScope): string {
+  if (scope === 'tenant') return '租户权限范围'
+  if (scope === 'team') return '团队管理范围'
+  return '我的权限范围'
+}
+
+function describeQuickFilter(key: CenterQuickFilterDisplay): string {
+  if (key === 'active') return '办理中'
+  if (key === 'todo') return '待办案件'
+  if (key === 'monthNew') return '本月新增'
+  if (key === 'highRisk') return '高风险案件'
+  if (key === 'terminated') return '终本案件'
+  if (key === 'archived') return '归档案件'
+  return '全部视图'
+}
+
+function normalizeQuickFilterQuery(value: unknown): QueryQuickFilter {
+  const raw = Array.isArray(value) ? value[0] : value
+  const normalized = String(raw || '').trim()
+  if (normalized === 'active' || normalized === 'todo' || normalized === 'monthNew' || normalized === 'highRisk') {
+    return normalized
+  }
+  return 'all'
+}
+
+function resolveRouteQuickFilter(): QueryQuickFilter {
+  if (currentView.value === 'terminated' || currentView.value === 'archived') return 'all'
+  return normalizeQuickFilterQuery(route.query.quick)
+}
+
+function buildCaseListLocationWithQuick(
+  view: CaseLensView,
+  scope: CaseScope,
+  quick: CenterQuickFilterDisplay = currentQuickFilterKey.value,
+): RouteLocationRaw {
+  const routeQuick = view === 'all' || view === 'trial' || view === 'arbitration' || view === 'nonlitigation' || view === 'execution'
+    ? normalizeQuickFilterQuery(quick)
+    : 'all'
+
+  return {
+    name: 'cases',
+    query: routeQuick === 'all'
+      ? { view, scope }
+      : { view, scope, quick: routeQuick },
+  }
+}
+
+function applyQuickFilterStateFromRoute() {
+  const nextQuick = resolveRouteQuickFilter()
+  syncingQuickFilterFromRoute.value = true
+  focusFilter.value = nextQuick === 'todo' || nextQuick === 'monthNew' || nextQuick === 'highRisk' ? nextQuick : 'none'
+  selectedStage.value = nextQuick === 'active' ? 'PROCESSING' : ''
+  syncingQuickFilterFromRoute.value = false
+}
+
+function getHandlingStatus(item: CaseItem) {
+  return toCaseHandlingStatus(
+    item.stageCode,
+    item.status,
+    item.mainStatusCode || undefined,
+    item.lifecycleStatus || undefined,
+    item.handlingStatus || undefined,
+  )
+}
+
+function getHandlingStatusLabel(item: CaseItem): string {
+  return getCaseHandlingStatusLabel(
+    item.stageCode,
+    item.status,
+    item.mainStatusCode || undefined,
+    item.lifecycleStatus || undefined,
+    item.handlingStatus || undefined,
+    item.handlingStatusLabel || undefined,
+  )
+}
+
+function isProcessingCase(item: CaseItem): boolean {
+  return getHandlingStatus(item) === 'PROCESSING'
+}
 
 // ── Sort ──
 type SortKey = 'caseNo' | 'intakeDate' | 'riskLevel' | 'currentStage'
@@ -237,12 +394,12 @@ const VIEW_FOCUS_LABELS: Record<CaseLensView, { primary: string; secondary: stri
 // ── KPI ──
 const kpi = computed(() => {
   const all = cases.value
-  const inProgress = all.filter(c => toCaseHandlingStatus(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined) === 'PROCESSING')
+  const inProgress = all.filter(c => getHandlingStatus(c) === 'PROCESSING')
   const totalAmount = all.reduce((sum, item) => sum + getCaseExecutionTotalAmount(item), 0)
   const highRisk = all.filter(c => c.riskLevel === 'HIGH').length
   const stageCounts: Record<string, number> = {}
   all.forEach(c => {
-    const stage = toCaseHandlingStatus(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined)
+    const stage = getHandlingStatus(c)
     stageCounts[stage] = (stageCounts[stage] || 0) + 1
   })
   const topStages = Object.entries(stageCounts).sort((a, b) => b[1] - a[1]).slice(0, 2)
@@ -264,7 +421,7 @@ const listDashboardMetrics = computed(() => {
     },
     {
       key: 'active',
-      label: '进行中',
+      label: '办理中',
       value: String(kpi.value.active),
       note: '处于办理中的案件数量',
       tone: kpi.value.active > 0 ? 'success' as const : undefined,
@@ -296,6 +453,140 @@ const listDashboardMetrics = computed(() => {
     },
   ]
 })
+
+type OverviewStats = {
+  totalCases: number
+  activeCases: number
+  monthNewCases: number
+  executionTotalAmount: number
+  highRiskCases: number
+  overdueTasks: number
+  source: 'dashboard' | 'fallback'
+}
+
+const overviewStats = computed<OverviewStats | null>(() => {
+  if (overview.value) {
+    return {
+      totalCases: Number(overview.value.scale.totalCases || 0),
+      activeCases: Number(overview.value.scale.activeCases || 0),
+      monthNewCases: Number(overview.value.scale.monthNewCases || 0),
+      executionTotalAmount: Number(overview.value.scale.totalExecutionAmount ?? overview.value.scale.totalPrincipal ?? 0),
+      highRiskCases: Number(overview.value.risk.highRiskCases || 0),
+      overdueTasks: Number(overview.value.operations.overdueTasks || 0),
+      source: 'dashboard',
+    }
+  }
+  if (!overviewFallbackLoaded.value) return null
+
+  const all = overviewFallbackCases.value
+  return {
+    totalCases: all.length,
+    activeCases: all.filter(isProcessingCase).length,
+    monthNewCases: all.filter(item => isCurrentMonth(item.intakeDate || item.updatedAt || null)).length,
+    executionTotalAmount: all.reduce((sum, item) => sum + getCaseExecutionTotalAmount(item), 0),
+    highRiskCases: all.filter((item) => String(item.riskLevel || '').trim().toUpperCase() === 'HIGH').length,
+    overdueTasks: all.filter((item) => taskLinkedCaseIdSet.value.has(String(item.id || ''))).length,
+    source: 'fallback',
+  }
+})
+
+const overviewUsingFallback = computed(() => overviewStats.value?.source === 'fallback')
+const overviewSectionNote = computed(() => overviewUsingFallback.value
+  ? '统计口径：独立总览接口不可用时，自动回退为当前可见案件范围汇总，不随下方列表筛选变化。'
+  : '统计口径：仅基于后端权限返回的可见案件范围，不随下方列表筛选变化。')
+
+const overviewDashboardMetrics = computed(() => {
+  if (!overviewStats.value) return []
+  return [
+    {
+      key: 'totalCases',
+      label: '案件总数',
+      value: String(overviewStats.value.totalCases),
+      note: `${describeScopeRange(maxVisibleScope.value)}内可访问案件`,
+      clickable: true,
+      active: currentScope.value === maxVisibleScope.value && currentView.value === 'all' && currentQuickFilterKey.value === 'all',
+    },
+    {
+      key: 'activeCases',
+      label: '办理中',
+      value: String(overviewStats.value.activeCases),
+      note: '点击切到办理中的案件',
+      clickable: true,
+      active: currentQuickFilterKey.value === 'active',
+      tone: overviewStats.value.activeCases > 0 ? 'success' as const : undefined,
+    },
+    {
+      key: 'monthNew',
+      label: '本月新增',
+      value: `+${overviewStats.value.monthNewCases}`,
+      note: '点击切到本月新增案件',
+      clickable: true,
+      active: currentQuickFilterKey.value === 'monthNew',
+    },
+    {
+      key: 'executionTotalAmount',
+      label: '执行总金额',
+      value: fmtOverviewAmount(overviewStats.value.executionTotalAmount),
+      note: '当前权限范围内的统一执行金额口径',
+    },
+    {
+      key: 'highRiskCases',
+      label: '高风险',
+      value: String(overviewStats.value.highRiskCases),
+      note: '点击筛到高风险案件',
+      clickable: true,
+      active: currentQuickFilterKey.value === 'highRisk',
+      tone: overviewStats.value.highRiskCases > 0 ? 'danger' as const : undefined,
+    },
+    {
+      key: 'overdueTasks',
+      label: '待处理任务',
+      value: String(overviewStats.value.overdueTasks),
+      note: '点击筛到关联待办的案件',
+      clickable: true,
+      active: currentQuickFilterKey.value === 'todo',
+      tone: overviewStats.value.overdueTasks > 0 ? 'warning' as const : undefined,
+    },
+  ]
+})
+
+const overviewScopeLabel = computed(() => `全局概况 · ${describeScopeRange(maxVisibleScope.value)}`)
+const currentResultLabel = computed(() => {
+  const parts = [resolveCaseScopeLabel(currentScope.value)]
+  if (currentView.value !== 'all') parts.push(resolveCaseLensViewMeta(currentView.value).label)
+  if (currentQuickFilterKey.value !== 'all') parts.push(describeQuickFilter(currentQuickFilterKey.value))
+  return parts.join(' / ')
+})
+const currentResultNote = computed(() => `列表口径：${describeScopeRange(currentScope.value)}内当前搜索、状态、类型与快捷筛选后的结果。`)
+
+function handleOverviewMetricClick(key: string) {
+  if (key === 'totalCases') {
+    focusFilter.value = 'none'
+    selectedStage.value = ''
+    pageNo.value = 1
+    if (currentScope.value !== maxVisibleScope.value || currentView.value !== 'all') {
+      router.push(buildCaseListLocationWithQuick('all', maxVisibleScope.value, 'all'))
+      return
+    }
+    handleSearch()
+    return
+  }
+  if (key === 'activeCases') {
+    applyQuickFilter('active')
+    return
+  }
+  if (key === 'monthNew') {
+    applyQuickFilter('monthNew')
+    return
+  }
+  if (key === 'highRiskCases') {
+    applyQuickFilter('highRisk')
+    return
+  }
+  if (key === 'overdueTasks') {
+    applyQuickFilter('todo')
+  }
+}
 
 const currentPartyColumnLabel = computed(() => {
   if (currentView.value === 'execution' || currentView.value === 'terminated') {
@@ -343,6 +634,15 @@ function fmtDate(dt: string | null): string {
   return dt.slice(0, 10)
 }
 
+function isCurrentMonth(value: string | null | undefined): boolean {
+  const text = String(value || '').trim()
+  if (!text) return false
+  const parsed = new Date(text)
+  if (Number.isNaN(parsed.getTime())) return false
+  const now = new Date()
+  return parsed.getFullYear() === now.getFullYear() && parsed.getMonth() === now.getMonth()
+}
+
 function parseNumeric(value: unknown): number | null {
   if (value === null || value === undefined) return null
   const text = String(value).trim()
@@ -361,6 +661,19 @@ function firstNumeric(...values: unknown[]): number | null {
 
 function getCaseExecutionTotalAmount(item: CaseItem): number {
   return resolveCaseExecutionTotalAmount(item) ?? 0
+}
+
+function applyLocalFocusFilter(items: CaseItem[]): CaseItem[] {
+  if (focusFilter.value === 'highRisk') {
+    return items.filter((item) => String(item.riskLevel || '').trim().toUpperCase() === 'HIGH')
+  }
+  if (focusFilter.value === 'monthNew') {
+    return items.filter((item) => isCurrentMonth(item.intakeDate || item.updatedAt || null))
+  }
+  if (focusFilter.value === 'todo') {
+    return items.filter((item) => taskLinkedCaseIdSet.value.has(String(item.id || '')))
+  }
+  return items
 }
 
 function getCaseAmountLabel(item: CaseItem): string {
@@ -423,10 +736,7 @@ function getPartyTitleText(c: CaseItem, side: 'primary' | 'opposite'): string {
 }
 
 function getStageDisplay(c: CaseItem): string {
-  const fallbackLabel = getCaseHandlingStatusLabel(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined)
-  const rowView = resolveCaseListViewForItem(c)
-  if (rowView === 'terminated' || rowView === 'archived') return fallbackLabel || '待更新'
-  return resolveCurrentProcedureDisplayLabel(c) || fallbackLabel || '待更新'
+  return getHandlingStatusLabel(c) || '待更新'
 }
 
 function getRiskDisplay(c: CaseItem): string {
@@ -472,13 +782,13 @@ function humanizeCodeLabel(value: unknown): string {
 }
 
 function resolveCaseListViewForItem(c: CaseItem): CaseLensView {
-  const handlingStatus = toCaseHandlingStatus(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined)
+  const handlingStatus = getHandlingStatus(c)
   const lifecycle = normalizeText(c.lifecycleStatus).toUpperCase()
   const mainStatus = normalizeText(c.mainStatusCode).toUpperCase()
   const closeType = normalizeText(c.closeType).toUpperCase()
   const executionCloseType = normalizeText(c.executionCloseTypeCode).toUpperCase()
 
-  if (currentView.value === 'archived' || handlingStatus === 'ARCHIVED' || lifecycle === 'ARCHIVED' || lifecycle === 'CLOSURE_PENDING_ARCHIVE') {
+  if (currentView.value === 'archived' || handlingStatus === 'ARCHIVED' || lifecycle === 'ARCHIVED') {
     return 'archived'
   }
 
@@ -861,9 +1171,28 @@ const canExportCases = computed(() => (
   && !exporting.value
 ))
 
+function switchScopeFilter(scope: CaseScope) {
+  if (scope === currentScope.value) return
+  pageNo.value = 1
+  router.push(buildCaseListLocationWithQuick(currentView.value, scope))
+}
+
 function switchView(view: CaseLensView) {
   if (view === currentView.value) return
-  router.push(buildCaseListLocation(view, currentScope.value))
+  router.push(buildCaseListLocationWithQuick(view, currentScope.value, 'all'))
+}
+
+function applyQuickFilter(key: CenterQuickFilterDisplay) {
+  pageNo.value = 1
+  if (key === 'terminated' || key === 'archived') {
+    router.push(buildCaseListLocationWithQuick(key, currentScope.value, 'all'))
+    return
+  }
+
+  const targetView = currentView.value === 'terminated' || currentView.value === 'archived'
+    ? 'all'
+    : currentView.value
+  router.push(buildCaseListLocationWithQuick(targetView, currentScope.value, key))
 }
 
 function selectRoleBucket(code: string) {
@@ -999,6 +1328,13 @@ function buildLiangjianExportRow(
 async function exportFilteredCases() {
   exporting.value = true
   try {
+    if (focusFilter.value !== 'none') {
+      const items = applyLocalFocusFilter(await fetchAllVisibleCases())
+      await exportCasesLocally(items)
+      toast.success(`已导出当前筛选结果，共 ${items.length} 件案件`)
+      return
+    }
+
     const filterParams = selectedStage.value ? getStatusFilterParams(selectedStage.value) : {}
     const { blob, filename } = await caseApi.exportLiangjianCases({
       keyword: keyword.value || undefined,
@@ -1022,32 +1358,167 @@ async function exportFilteredCases() {
   }
 }
 
+async function exportCasesLocally(items: CaseItem[]) {
+  const templateMeta = await caseApi.getBatchImportTemplateMeta()
+  const rows: Array<Record<string, string>> = []
+  for (const item of items) {
+    const detail = await caseApi.getCaseDetail(item.id)
+    const relations = await caseSubjectApi.list(item.id).catch(() => [] as CaseSubjectRelation[])
+    const subjectIds = uniqueNonEmpty(relations.map((relation) => String(relation.subjectId || '')))
+    const subjectEntries = await Promise.all(subjectIds.map(async (subjectId) => {
+      try {
+        return [subjectId, await subjectApi.getProfile(subjectId)] as const
+      } catch {
+        return [subjectId, null] as const
+      }
+    }))
+    const subjectMap = new Map(subjectEntries)
+    rows.push(buildLiangjianExportRow(detail, relations, subjectMap, templateMeta))
+  }
+
+  const header = templateMeta.fields.map((field) => field.label)
+  const worksheet = XLSX.utils.json_to_sheet(rows, { header })
+  XLSX.utils.sheet_add_aoa(worksheet, [header], { origin: 'A1' })
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, templateMeta.sheetName || '案件导出')
+  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+  XLSX.writeFile(workbook, `亮剑案件导出_${stamp}.xlsx`)
+}
+
+async function loadCenterTaskCases() {
+  try {
+    const startDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    const endDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+    const [followUpRes, calendarRes] = await Promise.all([
+      apiClient.get('/api/tenant/follow-ups/my'),
+      apiClient.get(`/api/tenant/calendar-events?startDate=${startDate}&endDate=${endDate}`),
+    ])
+    const ids = new Set<string>()
+    const followUps = Array.isArray(followUpRes.data?.data?.items) ? followUpRes.data.data.items : []
+    const calendarItems = Array.isArray(calendarRes.data?.data?.items) ? calendarRes.data.data.items : []
+
+    followUps.forEach((item: any) => {
+      const status = String(item?.status || '').toUpperCase()
+      const caseId = String(item?.caseId || '').trim()
+      if (caseId && status !== 'DONE' && status !== 'CANCELLED') ids.add(caseId)
+    })
+    calendarItems.forEach((item: any) => {
+      const status = String(item?.eventStatus || '').toUpperCase()
+      const caseId = String(item?.caseId || '').trim()
+      if (caseId && status !== 'DONE' && status !== 'CANCELLED') ids.add(caseId)
+    })
+
+    taskLinkedCaseIds.value = Array.from(ids)
+  } catch {
+    taskLinkedCaseIds.value = []
+  }
+}
+
+function refreshCaseCenter() {
+  loadCaseCenterOverview()
+  loadCenterTaskCases()
+  fetchCases()
+}
+
+async function requestOverviewScopePage(requestPageNo: number, requestPageSize: number) {
+  const baseParams = {
+    pageNo: requestPageNo,
+    pageSize: requestPageSize,
+    view: 'all' as const,
+    sortBy: 'intakeDate' as const,
+    sortDir: 'desc' as const,
+  }
+  if (maxVisibleScope.value === 'mine') {
+    return caseApi.listMyCases(baseParams)
+  }
+  return caseApi.listCases({
+    ...baseParams,
+    scope: maxVisibleScope.value,
+  })
+}
+
+async function fetchOverviewVisibleCases(): Promise<CaseItem[]> {
+  let page = await requestOverviewScopePage(1, 500)
+  if (page.total > 500) {
+    page = await requestOverviewScopePage(1, Math.min(page.total, 2000))
+  }
+  return page.items as CaseItem[]
+}
+
+async function ensureOverviewFallback() {
+  if (overview.value || overviewFallbackLoaded.value || overviewFallbackLoading.value) return
+  overviewFallbackLoading.value = true
+  try {
+    overviewFallbackCases.value = await fetchOverviewVisibleCases()
+  } catch {
+    overviewFallbackCases.value = []
+  } finally {
+    overviewFallbackLoaded.value = true
+    overviewFallbackLoading.value = false
+  }
+}
+
+async function loadCaseCenterOverview() {
+  await loadOverview()
+  if (!overview.value) {
+    await ensureOverviewFallback()
+  }
+}
+
+async function requestCasesPage(requestPageNo: number, requestPageSize: number) {
+  const filterParams = selectedStage.value ? getStatusFilterParams(selectedStage.value) : {}
+  const baseParams = {
+    pageNo: requestPageNo,
+    pageSize: requestPageSize,
+    keyword: keyword.value || undefined,
+    status: filterParams.statusFilter,
+    view: currentView.value,
+    sortBy: sortKey.value,
+    sortDir: sortDir.value,
+  }
+  if (currentScope.value === 'mine') {
+    if (!activeRoleFilter.value) {
+      return caseApi.listCases({
+        ...baseParams,
+        scope: 'mine',
+      })
+    }
+    return caseApi.listMyCases({
+      ...baseParams,
+      myRole: activeRoleFilter.value || undefined,
+    })
+  }
+  return caseApi.listCases({
+    ...baseParams,
+    scope: currentScope.value,
+  })
+}
+
+async function fetchAllVisibleCases(): Promise<CaseItem[]> {
+  let page = await requestCasesPage(1, 500)
+  if (page.total > 500) {
+    page = await requestCasesPage(1, Math.min(page.total, 2000))
+  }
+  return page.items as CaseItem[]
+}
+
 // ── Fetch ──
 async function fetchCases() {
   loading.value = true; error.value = ''; pageState.value = 'loading'
   try {
-    const filterParams = selectedStage.value ? getStatusFilterParams(selectedStage.value) : {}
-    const params = {
-      pageNo: pageNo.value, pageSize: pageSize.value,
-      keyword: keyword.value || undefined,
-      status: filterParams.statusFilter,
-      view: currentView.value,
-      sortBy: sortKey.value,
-      sortDir: sortDir.value,
+    if (focusFilter.value !== 'none') {
+      const items = applyLocalFocusFilter(await fetchAllVisibleCases())
+      total.value = items.length
+      const start = (pageNo.value - 1) * pageSize.value
+      cases.value = items.slice(start, start + pageSize.value)
+      pageState.value = items.length === 0 ? 'empty' : 'success'
+    } else {
+      const page = await requestCasesPage(pageNo.value, pageSize.value)
+      const items = page.items as CaseItem[]
+      cases.value = items
+      total.value = page.total
+      pageState.value = items.length === 0 ? 'empty' : 'success'
     }
-    const page = currentScope.value === 'mine'
-      ? await caseApi.listMyCases({
-          ...params,
-          myRole: activeRoleFilter.value || undefined,
-        })
-      : await caseApi.listCases({
-          ...params,
-          scope: currentScope.value,
-        })
-    const items = page.items as CaseItem[]
-    cases.value = items
-    total.value = page.total
-    pageState.value = items.length === 0 ? 'empty' : 'success'
   } catch (e: unknown) {
     pageState.value = resolvePageState(e)
     const info = extractApiError(e)
@@ -1077,8 +1548,25 @@ watch(currentScope, (scope) => {
   }
 })
 
-watch([selectedStage, currentView, currentScope, activeRoleFilter], () => handleSearch())
-onMounted(fetchCases)
+watch(() => taskLinkedCaseIds.value.join('|'), () => {
+  if (focusFilter.value === 'todo') handleSearch()
+})
+watch(
+  () => [currentView.value, currentScope.value, String(route.query.quick || '')].join('|'),
+  () => {
+    applyQuickFilterStateFromRoute()
+    handleSearch()
+  },
+  { immediate: true },
+)
+watch([selectedStage, activeRoleFilter, focusFilter], () => {
+  if (syncingQuickFilterFromRoute.value) return
+  handleSearch()
+})
+onMounted(() => {
+  loadCaseCenterOverview()
+  loadCenterTaskCases()
+})
 </script>
 
 <template>
@@ -1101,8 +1589,51 @@ onMounted(fetchCases)
       </div>
     </header>
 
-    <!-- KPI Dashboard -->
-    <WorkbenchDashboardStrip class="list-dashboard" :metrics="listDashboardMetrics" />
+    <section class="dashboard-section wb-print-surface">
+      <div class="dashboard-section__head">
+        <div>
+          <p class="dashboard-section__eyebrow">全局概况</p>
+          <h2 class="dashboard-section__title">{{ overviewScopeLabel }}</h2>
+          <p class="dashboard-section__note">{{ overviewSectionNote }}</p>
+        </div>
+        <WorkbenchActionButton class="header-action" variant="secondary" size="sm" :disabled="overviewLoading" @click="refreshCaseCenter">
+          {{ overviewLoading ? '刷新中…' : '刷新概况' }}
+        </WorkbenchActionButton>
+      </div>
+      <WorkbenchDashboardStrip
+        v-if="overviewDashboardMetrics.length"
+        class="overview-dashboard"
+        :metrics="overviewDashboardMetrics"
+        @metric-click="handleOverviewMetricClick"
+      />
+      <div v-else class="dashboard-section__empty">
+        {{ (overviewLoading || overviewFallbackLoading) ? '正在加载全局概况…' : (overviewError || '暂无全局概况数据') }}
+      </div>
+    </section>
+
+    <div class="scope-tabs wb-print-surface">
+      <button
+        v-for="item in scopeTabs"
+        :key="item.key"
+        :class="['scope-tab', { 'scope-tab--active': currentScope === item.scope }]"
+        @click="switchScopeFilter(item.scope)"
+      >
+        <span class="scope-tab__label">{{ item.label }}</span>
+        <span class="scope-tab__note">{{ item.note }}</span>
+      </button>
+    </div>
+
+    <div class="quick-filter-tabs wb-print-surface">
+      <button
+        v-for="item in quickFilterOptions"
+        :key="item.key"
+        :class="['quick-filter-tab', { 'quick-filter-tab--active': currentQuickFilterKey === item.key }]"
+        @click="applyQuickFilter(item.key)"
+      >
+        <span class="quick-filter-tab__label">{{ item.label }}</span>
+        <span class="quick-filter-tab__note">{{ item.note }}</span>
+      </button>
+    </div>
 
     <div v-if="currentScope === 'mine'" class="role-buckets wb-print-surface">
       <button
@@ -1134,6 +1665,17 @@ onMounted(fetchCases)
         当前列表重点展示{{ focusColumnLabels.primary }}、{{ focusColumnLabels.secondary }}，并保留程序标签、执行进入状态和承办人员。
       </p>
     </div>
+
+    <section class="dashboard-section wb-print-surface">
+      <div class="dashboard-section__head">
+        <div>
+          <p class="dashboard-section__eyebrow">当前筛选结果</p>
+          <h2 class="dashboard-section__title">{{ currentResultLabel }}</h2>
+          <p class="dashboard-section__note">{{ currentResultNote }}</p>
+        </div>
+      </div>
+      <WorkbenchDashboardStrip class="list-dashboard" :metrics="listDashboardMetrics" />
+    </section>
 
     <!-- Filters -->
     <div class="filter-bar">
@@ -1230,7 +1772,7 @@ onMounted(fetchCases)
 
                 <template v-else-if="column.key === 'status'">
                   <div class="cell-stack">
-                    <span :class="['stage-tag', `stage-${toCaseHandlingStatus(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined)}`]">{{ getStageDisplay(c) }}</span>
+                    <span :class="['stage-tag', `stage-${getHandlingStatus(c)}`]">{{ getStageDisplay(c) }}</span>
                     <span :class="['cell-main', { 'cell-main--placeholder': !getLatestProgress(c) }]" :title="getLatestProgress(c) || '暂无跟进摘要'">{{ getLatestProgressDisplay(c) }}</span>
                     <span class="cell-note" :title="resolveStatusMetaText(c)">{{ resolveStatusMetaText(c) }}</span>
                   </div>
@@ -1287,7 +1829,7 @@ onMounted(fetchCases)
                   <span :class="['risk-badge', `risk-${String(c.riskLevel || '').toUpperCase()}`]">{{ getRiskDisplay(c) }}</span>
                 </div>
               </div>
-              <span :class="['stage-tag', `stage-${toCaseHandlingStatus(c.stageCode, c.status, c.mainStatusCode || undefined, c.lifecycleStatus || undefined)}`]">{{ getStageDisplay(c) }}</span>
+              <span :class="['stage-tag', `stage-${getHandlingStatus(c)}`]">{{ getStageDisplay(c) }}</span>
             </div>
 
             <div class="mobile-case-card__section">
@@ -1365,6 +1907,102 @@ onMounted(fetchCases)
 
 /* ── KPI Dashboard ── */
 .list-dashboard { margin-bottom: 20px; }
+
+.dashboard-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dashboard-section__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-section__eyebrow,
+.dashboard-section__title,
+.dashboard-section__note,
+.dashboard-section__empty {
+  margin: 0;
+}
+
+.dashboard-section__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.dashboard-section__title {
+  margin-top: 4px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--wb-text-strong, #101828);
+}
+
+.dashboard-section__note,
+.dashboard-section__empty {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--wb-text-muted, #667085);
+}
+
+.overview-dashboard,
+.list-dashboard {
+  margin-bottom: 0;
+}
+
+.scope-tabs,
+.quick-filter-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.scope-tab,
+.quick-filter-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-default);
+  background: var(--surface-container-lowest);
+  color: var(--wb-text-body, #344054);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.scope-tab:hover,
+.quick-filter-tab:hover {
+  border-color: rgba(15, 76, 129, 0.24);
+  box-shadow: 0 10px 24px rgba(15, 76, 129, 0.08);
+}
+
+.scope-tab--active,
+.quick-filter-tab--active {
+  border-color: rgba(15, 76, 129, 0.42);
+  background: linear-gradient(180deg, rgba(15, 76, 129, 0.1), rgba(15, 76, 129, 0.03));
+  box-shadow: 0 12px 28px rgba(15, 76, 129, 0.12);
+}
+
+.scope-tab__label,
+.quick-filter-tab__label {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.scope-tab__note,
+.quick-filter-tab__note {
+  font-size: 0.75rem;
+  color: var(--wb-text-muted, #667085);
+}
 
 .role-buckets {
   display: grid;
@@ -1874,10 +2512,12 @@ onMounted(fetchCases)
 
 /* Stage tags */
 .stage-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.6875rem; font-weight: 600; }
-.stage-INTAKE_REVIEWING { background: var(--surface-container-high); color: var(--primary); }
-.stage-PENDING_SIGN_OR_ACCEPT { background: var(--surface-container-high); color: #6d28d9; }
+.stage-STARTING { background: var(--surface-container-high); color: var(--primary); }
 .stage-PROCESSING { background: var(--surface-container-high); color: var(--primary); }
-.stage-CLOSURE_PENDING_ARCHIVE { background: var(--surface-container-lowest); color: var(--tertiary_container, #c51d13); border: 1px solid var(--border-default); }
+.stage-STALLED { background: rgba(245, 158, 11, 0.12); color: #b45309; }
+.stage-PAUSED { background: rgba(79, 99, 130, 0.12); color: #4f6382; }
+.stage-HANDLING_TERMINATED { background: rgba(197, 29, 19, 0.12); color: var(--tertiary_container, #c51d13); }
+.stage-COMPLETED { background: var(--surface-container-lowest); color: var(--tertiary_container, #c51d13); border: 1px solid var(--border-default); }
 .stage-ARCHIVED { background: var(--surface-container-low); color: var(--text-secondary); }
 
 /* Risk badges */
@@ -1900,6 +2540,9 @@ onMounted(fetchCases)
   .wb-header { flex-direction: column; align-items: flex-start; gap: 12px; }
   .wb-header-actions { width: 100%; flex-wrap: wrap; }
   .header-action { width: 100%; }
+  .dashboard-section__head { flex-direction: column; }
+  .scope-tabs,
+  .quick-filter-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lens-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .role-buckets { grid-template-columns: 1fr; }
   .view-emphasis { flex-direction: column; align-items: flex-start; }
@@ -1908,5 +2551,10 @@ onMounted(fetchCases)
   .mobile-empty-box { display: block; text-align: center; padding: 40px 20px; color: var(--text-secondary); }
   .mobile-case-card__people,
   .mobile-case-card__meta-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .scope-tabs,
+  .quick-filter-tabs { grid-template-columns: 1fr; }
 }
 </style>

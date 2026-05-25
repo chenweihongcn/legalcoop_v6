@@ -88,6 +88,8 @@ const emit = defineEmits<{
   (e: 'kpi-loaded', kpi: Record<string, any>): void
 }>()
 
+const CASE_FUNDS_TAB = 'funds'
+
 const auth = useAuthStore()
 
 const proceedings = ref<Proceeding[]>([])
@@ -597,6 +599,15 @@ const currentHandlingStatus = computed(() => toCaseHandlingStatus(
   props.detail?.status,
   props.detail?.mainStatusCode,
   props.detail?.lifecycleStatus,
+  props.detail?.handlingStatus || undefined,
+))
+
+const currentHandlingStatusLabel = computed(() => props.detail?.handlingStatusLabel || getCaseHandlingStatusLabel(
+  props.detail?.stageCode || '',
+  props.detail?.status,
+  props.detail?.mainStatusCode,
+  props.detail?.lifecycleStatus,
+  props.detail?.handlingStatus || undefined,
 ))
 
 const isArchivedWorkspace = computed(() => currentHandlingStatus.value === 'ARCHIVED')
@@ -640,7 +651,7 @@ const actualBranchContext = computed(() => {
     currentStatusLabel: pickText(
       kind === 'termination' || kind === 'archived' ? '' : resolveCurrentProcedureDisplayLabel(props.detail),
       getMainStatusLabel(props.detail?.mainStatusCode),
-      getCaseHandlingStatusLabel(props.detail?.stageCode || '', props.detail?.status, props.detail?.mainStatusCode, props.detail?.lifecycleStatus),
+      currentHandlingStatusLabel.value,
       props.detail?.stageCode,
     ),
   }
@@ -903,7 +914,7 @@ const summaryProcedureLabel = computed(() => {
 const summaryPrimaryLine = computed(() => uniqTexts([
   `案件编号 ${dash(props.detail?.caseNo)}`,
   `当前程序 ${summaryProcedureLabel.value}`,
-  `当前状态 ${dash(currentBranchContext.value.currentStatusLabel)}`,
+  `办理状态 ${dash(currentHandlingStatusLabel.value)}`,
   `风险等级 ${summaryRiskLabel.value}`,
   `${amountLabel.value} ${totalAmountDisplay.value}`,
 ]))
@@ -913,6 +924,32 @@ const summarySecondaryLine = computed(() => uniqTexts([
   meaningfulText(oppositePartyName.value) ? `相对方 ${oppositePartyName.value}` : '',
   meaningfulText(summaryLawyerLabel.value) ? `主管 / 主办律师 ${summaryLawyerLabel.value}` : '',
 ]))
+
+const caseHeaderBadges = computed(() => {
+  const items = [
+    { label: `当前阶段 ${summaryProcedureLabel.value}`, accent: true },
+    meaningfulText(currentHandlingStatusLabel.value)
+      ? { label: `办理状态 ${dash(currentHandlingStatusLabel.value)}` }
+      : null,
+    { label: `风险 ${summaryRiskLabel.value}` },
+  ]
+  return items.filter((item): item is { label: string; accent?: boolean } => Boolean(item && meaningfulText(item.label)))
+})
+
+const casePartySummary = computed(() => {
+  const items = uniqTexts([
+    meaningfulText(primaryPartyName.value) ? `委托人 ${primaryPartyName.value}` : '',
+    meaningfulText(oppositePartyName.value) ? `相对方 ${oppositePartyName.value}` : '',
+  ])
+  return items.length ? items.join(' · ') : dash('')
+})
+
+const caseHeaderFacts = computed(() => [
+  { label: '案件编号', value: dash(props.detail?.caseNo) },
+  { label: amountLabel.value, value: totalAmountDisplay.value },
+  { label: '主要当事人', value: casePartySummary.value },
+  { label: '负责律师', value: summaryLawyerLabel.value },
+])
 
 const workspaceTitle = computed(() => workspaceLabel(currentBranchContext.value.kind))
 
@@ -928,6 +965,10 @@ const workspaceLeadText = computed(() => {
   }
   return workspaceDescription.value
 })
+
+const timelineLeadText = computed(() => isExecutionWorkspace.value
+  ? '先确认当前执行分支与历史链路，再进入下方业务模块。'
+  : '程序推进只负责阶段链路和上下文，详细数据继续在下方业务模块中展示。')
 
 const workspaceHeaderPills = computed(() => {
   if (currentBranchContext.value.source === 'ui_preview') {
@@ -1247,7 +1288,7 @@ const terminationExecutionStageText = computed(() => pendingText(
 ))
 
 const archivePlatformStatusText = computed(() => pendingText(
-  getCaseHandlingStatusLabel(props.detail?.stageCode || '', props.detail?.status, props.detail?.mainStatusCode, props.detail?.lifecycleStatus),
+  currentHandlingStatusLabel.value,
   stageData.value.platformArchiveStatus,
 ))
 
@@ -1730,6 +1771,14 @@ function goToProceedings() {
   emit('navigate', 'proceedings')
 }
 
+function goToProperty() {
+  emit('navigate', 'property')
+}
+
+function goToFunds() {
+  emit('navigate', CASE_FUNDS_TAB)
+}
+
 function goToArchive() {
   emit('navigate', 'archive')
 }
@@ -1851,23 +1900,60 @@ function onExecutionNavigate(tab: string, subView?: string) {
 
 <template>
   <section class="ia-shell" :class="{ 'ia-shell--execution': isExecutionWorkspace }">
-    <template v-if="isExecutionWorkspace">
-      <section class="ia-identity-head">
-        <div class="ia-identity-copy">
-          <h1 class="ia-identity-title">{{ props.detail?.caseName || '未命名案件' }}</h1>
-          <p class="ia-identity-meta">{{ summaryPrimaryLine.join(' · ') }}</p>
-          <p v-if="summarySecondaryLine.length" class="ia-identity-meta ia-identity-meta--secondary">{{ summarySecondaryLine.join(' · ') }}</p>
-        </div>
-        <div class="ia-identity-actions">
-          <button class="ia-action ia-action--ghost" @click="goToProceedings">程序分支</button>
-        </div>
-      </section>
+    <section class="ia-card ia-card--case-head">
+      <div class="ia-case-head">
+        <div class="ia-case-head__top">
+          <div class="ia-case-head__copy">
+            <p class="ia-kicker">案件头部</p>
+            <h1 class="ia-case-head__title">{{ props.detail?.caseName || '未命名案件' }}</h1>
+            <div v-if="caseHeaderBadges.length" class="ia-head-badges ia-case-head__badges">
+              <span
+                v-for="badge in caseHeaderBadges"
+                :key="badge.label"
+                class="ia-badge"
+                :class="{ 'ia-badge--accent': badge.accent }"
+              >
+                {{ badge.label }}
+              </span>
+            </div>
+          </div>
 
-      <p v-if="showDebugSemanticHint && currentBranchContext.source !== 'ui_preview'" class="ia-debug-hint ia-debug-hint--execution">
-        调试信息：{{ currentSourceLabel }}
-      </p>
+          <div class="ia-case-head__actions">
+            <button class="ia-action ia-action--ghost" @click="goToProceedings">程序分支</button>
+            <button class="ia-action ia-action--ghost" @click="goToProperty">财产线索</button>
+            <button class="ia-action" @click="goToFunds">标的与回款</button>
+            <button v-if="currentBranchContext.kind === 'archived'" class="ia-action ia-action--ghost" @click="goToArchive">归档复盘</button>
+          </div>
+        </div>
 
-      <div v-if="branchSaveNotice || previewDraft || workspaceQuickActions.length" class="ia-branch-prototype ia-branch-prototype--execution">
+        <div class="ia-case-head__facts">
+          <article v-for="fact in caseHeaderFacts" :key="fact.label" class="ia-case-head__fact">
+            <span class="ia-case-head__fact-label">{{ fact.label }}</span>
+            <strong class="ia-case-head__fact-value">{{ fact.value }}</strong>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <p v-if="showDebugSemanticHint && currentBranchContext.source !== 'ui_preview'" class="ia-debug-hint">
+      调试信息：{{ currentSourceLabel }}
+    </p>
+
+    <section class="ia-card" :class="{ 'ia-card--timeline-secondary': isExecutionWorkspace }">
+      <div class="ia-section-head">
+        <div>
+          <p class="ia-kicker">程序分支</p>
+          <h2 class="ia-title">程序演进</h2>
+          <p class="ia-description">{{ timelineLeadText }}</p>
+        </div>
+        <div class="ia-head-actions">
+          <button v-if="showTimelinePrototypeEntry" class="ia-action" @click="openBranchTemplatePicker">新增程序分支</button>
+          <button v-if="previewDraft" class="ia-action ia-action--ghost" :disabled="branchSavePending" @click="clearBranchPreview">清除预览</button>
+          <button class="ia-action" :class="{ 'ia-action--ghost': isExecutionWorkspace }" @click="goToProceedings">{{ isExecutionWorkspace ? '查看程序分支' : '进入分支管理' }}</button>
+        </div>
+      </div>
+
+      <div v-if="branchSaveNotice || previewDraft || workspaceQuickActions.length" class="ia-branch-prototype">
         <div v-if="branchSaveNotice" class="ia-state">{{ branchSaveNotice }}</div>
         <div v-if="previewDraft" class="ia-preview-banner">
           <div>
@@ -1895,191 +1981,6 @@ function onExecutionNavigate(tab: string, subView?: string) {
           >
             {{ action.shortLabel }}<span v-if="!action.launched"> · 即将支持</span>
           </button>
-        </div>
-      </div>
-
-      <CaseWorkbenchTabView
-        v-if="showExecutionWorkbench"
-        :caseId="caseId"
-        @navigate="onExecutionNavigate"
-        @refresh-detail="emit('refresh-detail')"
-        @kpi-loaded="emit('kpi-loaded', $event)"
-      />
-
-      <div v-else class="ia-workspace-skeleton">
-        <div class="ia-fact-grid">
-          <article v-for="fact in workspaceFacts" :key="fact.label" class="ia-fact-card">
-            <span class="ia-fact-label">{{ fact.label }}</span>
-            <strong class="ia-fact-value">{{ fact.value }}</strong>
-          </article>
-        </div>
-
-        <div class="ia-module-grid">
-          <article v-for="module in workspaceModules" :key="module.title" class="ia-module-card">
-            <h3 class="ia-module-title">{{ module.title }}</h3>
-            <p class="ia-module-note">{{ module.note }}</p>
-          </article>
-        </div>
-      </div>
-    </template>
-
-    <template v-else>
-      <section class="ia-card ia-card--summary">
-        <div class="ia-summary-head">
-          <div class="ia-summary-copy">
-            <p class="ia-kicker">案件摘要</p>
-            <h1 class="ia-summary-title">{{ props.detail?.caseName || '未命名案件' }}</h1>
-            <p class="ia-summary-subtitle">{{ summaryPrimaryLine.join(' · ') }}</p>
-            <p v-if="summarySecondaryLine.length" class="ia-summary-subtitle ia-summary-subtitle--secondary">{{ summarySecondaryLine.join(' · ') }}</p>
-          </div>
-        </div>
-
-        <p v-if="showDebugSemanticHint && currentBranchContext.source !== 'ui_preview'" class="ia-debug-hint">
-          调试信息：{{ currentSourceLabel }}
-        </p>
-      </section>
-
-      <section class="ia-card" :class="{ 'ia-card--execution': currentBranchContext.kind === 'execution' }">
-        <div class="ia-section-head">
-          <div>
-            <h2 class="ia-title">{{ workspaceTitle }}</h2>
-            <p class="ia-description">{{ workspaceLeadText }}</p>
-          </div>
-          <div class="ia-head-actions">
-            <button class="ia-action" @click="goToProceedings">程序分支</button>
-            <button v-if="currentBranchContext.kind === 'archived'" class="ia-action ia-action--ghost" @click="goToArchive">查看归档模块</button>
-          </div>
-        </div>
-
-        <div v-if="workspaceHeaderPills.length" class="ia-context-strip">
-          <span v-for="pill in workspaceHeaderPills" :key="pill" class="ia-context-pill">{{ pill }}</span>
-        </div>
-
-        <div v-if="branchSaveNotice || previewDraft || workspaceQuickActions.length" class="ia-branch-prototype">
-          <div v-if="branchSaveNotice" class="ia-state">{{ branchSaveNotice }}</div>
-          <div v-if="previewDraft" class="ia-preview-banner">
-            <div>
-              <p class="ia-kicker">新增程序分支预览</p>
-              <h3 class="ia-preview-title">{{ previewDraftTemplate?.label || '新增程序分支' }}</h3>
-              <p class="ia-preview-note">{{ previewBannerText }}</p>
-              <p v-if="branchSaveError" class="ia-preview-note ia-preview-note--error">{{ branchSaveError }}</p>
-            </div>
-            <div class="ia-preview-actions">
-              <button class="ia-action" :disabled="branchSavePending" @click="savePreviewBranch">
-                {{ branchSavePending ? '正式保存中…' : '正式保存' }}
-              </button>
-              <button class="ia-action ia-action--ghost" :disabled="branchSavePending" @click="reopenBranchDialogForPreview">重新配置</button>
-              <button class="ia-action ia-action--ghost" :disabled="branchSavePending" @click="clearBranchPreview">清除预览</button>
-            </div>
-          </div>
-
-          <div v-if="workspaceQuickActions.length" class="ia-quick-actions">
-            <button
-              v-for="action in workspaceQuickActions"
-              :key="action.key"
-              class="ia-action"
-              :class="{ 'ia-action--soon': !action.launched }"
-              @click="openBranchAction(action, 'workspace')"
-            >
-              {{ action.shortLabel }}<span v-if="!action.launched"> · 即将支持</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="ia-workspace-skeleton">
-          <template v-if="showStructuredFactTable">
-            <div class="ia-fact-table-shell">
-              <table class="ia-fact-table">
-                <tbody>
-                  <tr v-for="(row, rowIndex) in structuredFactTableRows" :key="`workspace-row-${rowIndex}`">
-                    <template v-for="cell in row" :key="`${rowIndex}-${cell.label}`">
-                      <th class="ia-fact-table-label" scope="row">{{ cell.label }}</th>
-                      <td class="ia-fact-table-cell" :colspan="cell.valueColSpan || 1">
-                        <span
-                          class="ia-fact-table-value"
-                          :class="{ 'ia-fact-table-value--placeholder': isWorkspacePlaceholderValue(cell.value) }"
-                        >
-                          {{ cell.value }}
-                        </span>
-                      </td>
-                    </template>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="ia-fact-grid">
-              <article v-for="fact in workspaceFacts" :key="fact.label" class="ia-fact-card">
-                <span class="ia-fact-label">{{ fact.label }}</span>
-                <strong class="ia-fact-value">{{ fact.value }}</strong>
-              </article>
-            </div>
-
-            <div class="ia-module-grid">
-              <article v-for="module in workspaceModules" :key="module.title" class="ia-module-card">
-                <h3 class="ia-module-title">{{ module.title }}</h3>
-                <p class="ia-module-note">{{ module.note }}</p>
-              </article>
-            </div>
-          </template>
-
-          <section v-if="showOverlayExecutionWorkbench" class="ia-subworkspace">
-            <div class="ia-subworkspace-head">
-              <div>
-                <p class="ia-kicker">{{ currentBranchContext.kind === 'termination' ? '执行主程序上下文' : '最后实质程序工作区' }}</p>
-                <h3 class="ia-subworkspace-title">{{ workspaceLabel(currentBranchContext.baseKind) }}</h3>
-                <p class="ia-subworkspace-description">{{ overlayExecutionWorkbenchDescription }}</p>
-              </div>
-            </div>
-
-            <CaseWorkbenchTabView
-              :caseId="caseId"
-              @navigate="onExecutionNavigate"
-              @refresh-detail="emit('refresh-detail')"
-              @kpi-loaded="emit('kpi-loaded', $event)"
-            />
-          </section>
-
-          <section v-if="showArchivedSubstantiveWorkspace" class="ia-subworkspace">
-            <div class="ia-subworkspace-head">
-              <div>
-                <p class="ia-kicker">最后实质程序工作区</p>
-                <h3 class="ia-subworkspace-title">{{ workspaceLabel(currentBranchContext.baseKind) }}</h3>
-                <p class="ia-subworkspace-description">{{ archivedSubstantiveDescription }}</p>
-              </div>
-            </div>
-
-            <div class="ia-fact-grid">
-              <article v-for="fact in archivedSubstantiveFacts" :key="`archived-substantive-${fact.label}`" class="ia-fact-card">
-                <span class="ia-fact-label">{{ fact.label }}</span>
-                <strong class="ia-fact-value">{{ fact.value }}</strong>
-              </article>
-            </div>
-
-            <div class="ia-module-grid">
-              <article v-for="module in archivedSubstantiveModules" :key="`archived-substantive-${module.title}`" class="ia-module-card">
-                <h3 class="ia-module-title">{{ module.title }}</h3>
-                <p class="ia-module-note">{{ module.note }}</p>
-              </article>
-            </div>
-          </section>
-        </div>
-      </section>
-    </template>
-
-    <section class="ia-card" :class="{ 'ia-card--timeline-secondary': isExecutionWorkspace }">
-      <div class="ia-section-head">
-        <div>
-          <p v-if="!isExecutionWorkspace" class="ia-kicker">程序分支时间线</p>
-          <h2 class="ia-title">{{ isExecutionWorkspace ? '程序分支' : '程序演进' }}</h2>
-          <p class="ia-description">{{ isExecutionWorkspace ? '当前主内容是执行工作台；这里保留程序分支入口和历史链路。' : '保留案件经历过的程序分支，不把历史分支混进当前主程序工作区。' }}</p>
-        </div>
-        <div class="ia-head-actions">
-          <button v-if="showTimelinePrototypeEntry" class="ia-action" @click="openBranchTemplatePicker">新增程序分支</button>
-          <button v-if="previewDraft" class="ia-action ia-action--ghost" :disabled="branchSavePending" @click="clearBranchPreview">清除预览</button>
-          <button class="ia-action" :class="{ 'ia-action--ghost': isExecutionWorkspace }" @click="goToProceedings">{{ isExecutionWorkspace ? '查看程序分支' : '进入分支管理' }}</button>
         </div>
       </div>
 
@@ -2123,6 +2024,114 @@ function onExecutionNavigate(tab: string, subView?: string) {
         <strong>尚未建程序分支时间线</strong>
         <p>当前先按已有案件信息进入“{{ branchLabel(currentBranchContext.baseKind) }}”工作区；后续新增程序分支后，会在这里保留历史链路。</p>
         <p v-if="showDebugSemanticHint" class="ia-empty-debug">调试信息：{{ currentSourceLabel }}</p>
+      </div>
+    </section>
+
+    <CaseWorkbenchTabView
+      v-if="showExecutionWorkbench"
+      :caseId="caseId"
+      :embedded="true"
+      @navigate="onExecutionNavigate"
+      @refresh-detail="emit('refresh-detail')"
+      @kpi-loaded="emit('kpi-loaded', $event)"
+    />
+
+    <section v-else class="ia-card" :class="{ 'ia-card--execution': currentBranchContext.kind === 'execution' }">
+      <div class="ia-section-head">
+        <div>
+          <p class="ia-kicker">程序推进</p>
+          <h2 class="ia-title">{{ workspaceTitle }}</h2>
+          <p class="ia-description">{{ workspaceLeadText }}</p>
+        </div>
+        <div class="ia-head-actions">
+          <button v-if="currentBranchContext.kind === 'archived'" class="ia-action ia-action--ghost" @click="goToArchive">查看归档模块</button>
+        </div>
+      </div>
+
+      <div v-if="workspaceHeaderPills.length" class="ia-context-strip">
+        <span v-for="pill in workspaceHeaderPills" :key="pill" class="ia-context-pill">{{ pill }}</span>
+      </div>
+
+      <div class="ia-workspace-skeleton">
+        <template v-if="showStructuredFactTable">
+          <div class="ia-fact-table-shell">
+            <table class="ia-fact-table">
+              <tbody>
+                <tr v-for="(row, rowIndex) in structuredFactTableRows" :key="`workspace-row-${rowIndex}`">
+                  <template v-for="cell in row" :key="`${rowIndex}-${cell.label}`">
+                    <th class="ia-fact-table-label" scope="row">{{ cell.label }}</th>
+                    <td class="ia-fact-table-cell" :colspan="cell.valueColSpan || 1">
+                      <span
+                        class="ia-fact-table-value"
+                        :class="{ 'ia-fact-table-value--placeholder': isWorkspacePlaceholderValue(cell.value) }"
+                      >
+                        {{ cell.value }}
+                      </span>
+                    </td>
+                  </template>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="ia-fact-grid">
+            <article v-for="fact in workspaceFacts" :key="fact.label" class="ia-fact-card">
+              <span class="ia-fact-label">{{ fact.label }}</span>
+              <strong class="ia-fact-value">{{ fact.value }}</strong>
+            </article>
+          </div>
+
+          <div class="ia-module-grid">
+            <article v-for="module in workspaceModules" :key="module.title" class="ia-module-card">
+              <h3 class="ia-module-title">{{ module.title }}</h3>
+              <p class="ia-module-note">{{ module.note }}</p>
+            </article>
+          </div>
+        </template>
+
+        <section v-if="showOverlayExecutionWorkbench" class="ia-subworkspace">
+          <div class="ia-subworkspace-head">
+            <div>
+              <p class="ia-kicker">{{ currentBranchContext.kind === 'termination' ? '执行主程序上下文' : '最后实质程序工作区' }}</p>
+              <h3 class="ia-subworkspace-title">{{ workspaceLabel(currentBranchContext.baseKind) }}</h3>
+              <p class="ia-subworkspace-description">{{ overlayExecutionWorkbenchDescription }}</p>
+            </div>
+          </div>
+
+          <CaseWorkbenchTabView
+            :caseId="caseId"
+            :embedded="true"
+            @navigate="onExecutionNavigate"
+            @refresh-detail="emit('refresh-detail')"
+            @kpi-loaded="emit('kpi-loaded', $event)"
+          />
+        </section>
+
+        <section v-if="showArchivedSubstantiveWorkspace" class="ia-subworkspace">
+          <div class="ia-subworkspace-head">
+            <div>
+              <p class="ia-kicker">最后实质程序工作区</p>
+              <h3 class="ia-subworkspace-title">{{ workspaceLabel(currentBranchContext.baseKind) }}</h3>
+              <p class="ia-subworkspace-description">{{ archivedSubstantiveDescription }}</p>
+            </div>
+          </div>
+
+          <div class="ia-fact-grid">
+            <article v-for="fact in archivedSubstantiveFacts" :key="`archived-substantive-${fact.label}`" class="ia-fact-card">
+              <span class="ia-fact-label">{{ fact.label }}</span>
+              <strong class="ia-fact-value">{{ fact.value }}</strong>
+            </article>
+          </div>
+
+          <div class="ia-module-grid">
+            <article v-for="module in archivedSubstantiveModules" :key="`archived-substantive-${module.title}`" class="ia-module-card">
+              <h3 class="ia-module-title">{{ module.title }}</h3>
+              <p class="ia-module-note">{{ module.note }}</p>
+            </article>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -2228,6 +2237,78 @@ function onExecutionNavigate(tab: string, subView?: string) {
 
 .ia-shell--execution {
   gap: 14px;
+}
+
+.ia-card--case-head {
+  padding: 18px 20px;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+}
+
+.ia-case-head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ia-case-head__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ia-case-head__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ia-case-head__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.32;
+  color: #0f172a;
+}
+
+.ia-case-head__badges,
+.ia-case-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ia-case-head__actions {
+  justify-content: flex-end;
+}
+
+.ia-case-head__facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ia-case-head__fact {
+  border: 1px solid #e4e7ec;
+  border-radius: 14px;
+  background: #f8fafc;
+  padding: 14px 16px;
+}
+
+.ia-case-head__fact-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #667085;
+}
+
+.ia-case-head__fact-value {
+  display: block;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #101828;
+  word-break: break-word;
 }
 
 .ia-identity-head {
@@ -2921,6 +3002,7 @@ function onExecutionNavigate(tab: string, subView?: string) {
 }
 
 @media (max-width: 1200px) {
+  .ia-case-head__facts,
   .ia-master-grid,
   .ia-fact-grid,
   .ia-modal-grid,
@@ -2935,8 +3017,20 @@ function onExecutionNavigate(tab: string, subView?: string) {
     padding: 16px;
   }
 
+  .ia-card--case-head {
+    padding: 16px;
+  }
+
   .ia-card--summary {
     padding: 14px 16px 12px;
+  }
+
+  .ia-case-head__top {
+    flex-direction: column;
+  }
+
+  .ia-case-head__title {
+    font-size: 19px;
   }
 
   .ia-summary-title {
@@ -2963,6 +3057,7 @@ function onExecutionNavigate(tab: string, subView?: string) {
   }
 
   .ia-master-grid,
+  .ia-case-head__facts,
   .ia-fact-grid,
   .ia-module-grid,
   .ia-timeline,

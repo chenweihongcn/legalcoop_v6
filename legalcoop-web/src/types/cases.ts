@@ -61,6 +61,10 @@ export interface CaseListItemDTO {
   processStage?: string
   closeType?: string | null
   lifecycleStatus?: string
+  handlingStatus?: string | null
+  handlingStatusLabel?: string | null
+  lastActivityAt?: string | null
+  stalledSince?: string | null
   mainStatusCode?: string
   preProcedureTypeCode?: string | null
   executionProgressStatusCode?: string | null
@@ -78,6 +82,10 @@ export interface CaseDetailDTO {
   stageCode: string
   status: string
   lifecycleStatus?: string
+  handlingStatus?: string | null
+  handlingStatusLabel?: string | null
+  lastActivityAt?: string | null
+  stalledSince?: string | null
   riskLevel: string
   caseType: string
   agencyScope?: string | null
@@ -103,6 +111,7 @@ export interface CaseDetailDTO {
   closeType?: string | null
   mainStatusCode?: string
   preProcedureTypeCode?: string | null
+  procedureCategoryL2?: string | null
   executionProgressStatusCode?: string | null
   executionCloseTypeCode?: string | null
   terminationReasonCode?: string | null
@@ -218,6 +227,10 @@ export interface CaseOverviewDTO {
   stageCode: string
   status: string
   lifecycleStatus?: string
+  handlingStatus?: string | null
+  handlingStatusLabel?: string | null
+  lastActivityAt?: string | null
+  stalledSince?: string | null
   riskLevel: string
   principalAmount: string
   clientName: string | null
